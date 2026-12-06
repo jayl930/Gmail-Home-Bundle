@@ -1,0 +1,148 @@
+/**
+ * Arrow-key layer over Gmail's list and reader.
+ *
+ * Rules (see README):
+ * - Listen after Gmail: window, bubble phase. If Gmail handled a key
+ *   (defaultPrevented) or stopped it, we never see it or we leave it alone.
+ * - Never act in text fields, compose, search, menus or dialogs.
+ * - Never reorder Gmail's rows: we move Gmail's own cursor by sending it j/k.
+ * - Keys we send are untrusted events, and we ignore untrusted events, so
+ *   there is no loop.
+ * The panel handles its own keys inside its shadow root.
+ */
+import { q, visibleRows } from '../gmail-dom/selectors';
+import { scrollers, sendPageKey } from '../probe/observe';
+import { focusPanelTick, keyLayerPaused, prefs, readerOpen, splitView, zone } from '../state';
+
+const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'listbox', 'menu', 'menuitem', 'option', 'spinbutton', 'slider']);
+
+export function isTypingTarget(e: Event): boolean {
+  for (const n of e.composedPath()) {
+    if (!(n instanceof HTMLElement)) continue;
+    const tag = n.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || n.isContentEditable) return true;
+    const role = n.getAttribute('role');
+    if (role && (TYPING_ROLES.has(role) || role === 'dialog' || role === 'alertdialog')) return true;
+  }
+  return false;
+}
+
+/** The scrollable area of the open email. */
+function readerScroller(): HTMLElement | null {
+  const reader = q('reader');
+  if (!reader) return null;
+  const body = q('messageBody') ?? reader;
+  return scrollers().find((s) => s !== document.scrollingElement && s.contains(body)) ?? null;
+}
+
+function focusInReader(): boolean {
+  const reader = q('reader');
+  const a = document.activeElement;
+  return !!reader && !!a && a !== document.body && (reader.contains(a) || !!readerScroller()?.contains(a));
+}
+
+/** Put focus on Gmail's page (not an input) so Gmail's shortcuts apply. */
+export function focusGmailList() {
+  const a = document.activeElement as HTMLElement | null;
+  if (a && a !== document.body) a.blur();
+  zone.value = 'list';
+}
+
+/** Move focus into the open email so arrows scroll it. */
+export function focusReader(): boolean {
+  const s = readerScroller();
+  if (!s) return false;
+  if (!s.hasAttribute('tabindex')) s.setAttribute('tabindex', '-1');
+  s.focus({ preventScroll: true });
+  zone.value = 'reader';
+  return document.activeElement === s;
+}
+
+function currentZone(): 'list' | 'reader' {
+  if (!readerOpen.value) return 'list';
+  if (!splitView.value) return 'reader';
+  return focusInReader() ? 'reader' : 'list';
+}
+
+function afterOpen() {
+  // Gmail opens the email a moment later; then move focus into it.
+  let tries = 0;
+  const tick = () => {
+    if (readerOpen.value && focusReader()) return;
+    if (++tries < 20) setTimeout(tick, 100);
+  };
+  setTimeout(tick, 120);
+}
+
+const SCROLL_STEP = 64;
+
+export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void }): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (!e.isTrusted || e.defaultPrevented || keyLayerPaused.value) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isTypingTarget(e)) return;
+    // Events from inside our panel are the panel's business.
+    if (e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.gbHost !== undefined)) return;
+
+    if (e.key === opts.toggleKey && !e.shiftKey) {
+      e.preventDefault();
+      opts.onToggle();
+      return;
+    }
+    if (e.shiftKey) return;
+
+    const z = currentZone();
+    zone.value = z;
+    if (z === 'list') {
+      if (!visibleRows().length) return;
+      switch (e.key) {
+        case 'ArrowDown':
+          e.preventDefault();
+          sendPageKey('j', 'KeyJ', 74, false, 'body');
+          return;
+        case 'ArrowUp':
+          e.preventDefault();
+          sendPageKey('k', 'KeyK', 75, false, 'body');
+          return;
+        case 'ArrowRight':
+          e.preventDefault();
+          sendPageKey('o', 'KeyO', 79, false, 'body');
+          afterOpen();
+          return;
+        case 'Enter':
+          // Gmail opens on Enter itself; we only follow focus into the email.
+          afterOpen();
+          return;
+        case 'ArrowLeft':
+          e.preventDefault();
+          if (prefs.value.collapsed) prefs.value = { ...prefs.value, collapsed: false };
+          focusPanelTick.value++;
+          return;
+      }
+    } else {
+      switch (e.key) {
+        case 'ArrowDown':
+        case 'ArrowUp': {
+          const s = readerScroller();
+          if (!s) return;
+          if (s.contains(document.activeElement)) return; // the browser scrolls it natively
+          e.preventDefault();
+          s.scrollBy({ top: e.key === 'ArrowDown' ? SCROLL_STEP : -SCROLL_STEP, behavior: 'smooth' });
+          return;
+        }
+        case 'ArrowLeft':
+        case 'Escape':
+          e.preventDefault();
+          if (splitView.value) {
+            focusGmailList();
+          } else {
+            sendPageKey('u', 'KeyU', 85, false, 'body');
+            zone.value = 'list';
+          }
+          return;
+      }
+    }
+  };
+  window.addEventListener('keydown', onKey, false);
+  return () => window.removeEventListener('keydown', onKey, false);
+}

@@ -10,18 +10,19 @@ import {
   type Finding,
   type KeyRecord,
 } from '../../lib/probe/probe';
+import { keyLayerPaused } from '../../lib/state';
 
 type Step = 'auto' | 'list' | 'spare' | 'reader';
 
 const STEPS: { id: Step; title: string; how: string; keys?: string[]; max?: number }[] = [
-  { id: 'auto', title: 'Automatic checks', how: 'Reads the inbox, tries label searches, and sends j/k to Gmail. Takes about 20 seconds. Gmail will jump between views; leave it alone until it finishes.' },
+  { id: 'auto', title: 'Automatic checks', how: 'Reads the inbox, tries label searches, and sends j/k to Gmail. The bundles panel’s arrow keys are paused while a step runs. Takes about 20 seconds. Gmail will jump between views; leave it alone until it finishes.' },
   { id: 'list', title: 'Arrow keys in the list', how: 'Press Start, then press these keys one at a time:', keys: ['↓', '↓', '↑'], max: 3 },
   { id: 'spare', title: 'Spare keys', how: 'Press Start, then press these keys one at a time. Nothing will be archived; no email is selected.', keys: ['Shift E', '\\', 'Esc'], max: 3 },
   { id: 'reader', title: 'Arrow keys in an email', how: 'Open any email first, the way you normally read (right split or full view). Then press Start and press:', keys: ['↓', '↓', '←'], max: 3 },
 ];
 
 export function ProbeCard() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<Step | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [done, setDone] = useState<Set<Step>>(new Set());
@@ -37,6 +38,7 @@ export function ProbeCard() {
 
   async function run(step: Step) {
     setBusy(step);
+    keyLayerPaused.value = true;
     try {
       if (step === 'auto') {
         checkEnvironment(log);
@@ -54,6 +56,7 @@ export function ProbeCard() {
     } catch (e) {
       log({ step: `Error in ${step}`, ok: false, summary: String(e) });
     }
+    keyLayerPaused.value = false;
     finish(step);
   }
 

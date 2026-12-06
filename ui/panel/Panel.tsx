@@ -1,0 +1,286 @@
+import { Fragment } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { useSignal, useSignalEffect } from '@preact/signals';
+import type { Bundle } from '../../lib/bundles/group';
+import { go, searchHash } from '../../lib/gmail-dom/nav';
+import { focusGmailList } from '../../lib/keys/controller';
+import { activeKey, bundles, focusPanelTick, inboxRows, inboxSeenAt, prefs, railMode, settings, zone } from '../../lib/state';
+
+const MIN_W = 208;
+const MAX_W = 440;
+
+function open(b: Bundle) {
+  go(searchHash(b.query));
+}
+
+export function Panel() {
+  const list = bundles.value;
+  const rail = railMode.value;
+  const cursor = useSignal<string | null>(activeKey.value);
+  const listRef = useRef<HTMLDivElement>(null);
+  const navTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [focused, setFocused] = useState(false);
+
+  // Follow Gmail when the user navigates there by other means.
+  useSignalEffect(() => {
+    const k = activeKey.value;
+    if (k && zone.peek() !== 'panel') cursor.value = k;
+  });
+
+  // The keyboard layer asks for focus (← from the list).
+  useSignalEffect(() => {
+    if (focusPanelTick.value === 0) return;
+    cursor.value = activeKey.peek() ?? cursor.peek() ?? bundles.peek()[0]?.key ?? null;
+    listRef.current?.focus({ preventScroll: true });
+  });
+
+  // Keep the cursor row in view.
+  useEffect(() => {
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(cursor.value ?? '')}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [cursor.value]);
+
+  const move = (delta: number | 'first' | 'last') => {
+    if (!list.length) return;
+    const i = list.findIndex((b) => b.key === cursor.value);
+    const n =
+      delta === 'first' ? 0 : delta === 'last' ? list.length - 1 : Math.min(list.length - 1, Math.max(0, (i < 0 ? 0 : i) + delta));
+    const b = list[n]!;
+    cursor.value = b.key;
+    clearTimeout(navTimer.current);
+    navTimer.current = setTimeout(() => open(b), 140);
+  };
+
+  const enter = () => {
+    const b = list.find((x) => x.key === cursor.value);
+    if (!b) return;
+    clearTimeout(navTimer.current);
+    if (activeKey.value !== b.key) open(b);
+    focusGmailList();
+  };
+
+  const togglePin = (b: Bundle) => {
+    if (b.kind !== 'label' || !b.label) return;
+    const s = settings.value;
+    const pinned = s.pinned.includes(b.label) ? s.pinned.filter((p) => p !== b.label) : [...s.pinned, b.label];
+    settings.value = { ...s, pinned };
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const handled = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    switch (e.key) {
+      case 'ArrowDown':
+      case 'j':
+        handled();
+        return move(1);
+      case 'ArrowUp':
+      case 'k':
+        handled();
+        return move(-1);
+      case 'Home':
+        handled();
+        return move('first');
+      case 'End':
+        handled();
+        return move('last');
+      case 'ArrowRight':
+      case 'Enter':
+        handled();
+        return enter();
+      case 'Escape':
+        handled();
+        return focusGmailList();
+      case 'p': {
+        handled();
+        const b = list.find((x) => x.key === cursor.value);
+        if (b) togglePin(b);
+        return;
+      }
+      case 'e':
+      case 'E':
+      case 'x':
+      case '#':
+      case 's':
+        // Gmail would act on its own cursor row while the user looks at the panel.
+        handled();
+        return;
+    }
+  };
+
+  const remaining = list.filter((b) => b.kind !== 'home' && !b.done).length;
+  const noData = !inboxRows.value.length && !inboxSeenAt.value;
+
+  return (
+    <aside class={`panel ${rail ? 'rail' : ''} ${focused ? 'focused' : ''}`} aria-label="Bundles">
+      <header class="head">
+        {!rail && <span class="title">Bundles</span>}
+        <button
+          class="icon"
+          title={rail ? 'Expand panel (\\)' : 'Collapse panel (\\)'}
+          aria-label={rail ? 'Expand panel' : 'Collapse panel'}
+          onClick={() => (prefs.value = { ...prefs.value, collapsed: !prefs.value.collapsed })}
+        >
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d={rail ? 'M8 5l5 5-5 5' : 'M12 5l-5 5 5 5'} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </header>
+
+      <div
+        ref={listRef}
+        class="list"
+        role="listbox"
+        tabIndex={0}
+        aria-label="Bundles"
+        aria-activedescendant={cursor.value ? `gb-${cursor.value}` : undefined}
+        onKeyDown={onKeyDown}
+        onFocus={() => {
+          setFocused(true);
+          zone.value = 'panel';
+          if (!cursor.value) cursor.value = activeKey.value ?? list[0]?.key ?? null;
+        }}
+        onBlur={() => {
+          setFocused(false);
+          if (zone.value === 'panel') zone.value = 'list';
+        }}
+      >
+        {list.map((b, i) => {
+          const prev = list[i - 1];
+          const groupHead =
+            !rail &&
+            (b.kind === 'label' && b.pinned && (!prev || prev.kind === 'home')
+              ? 'Pinned'
+              : !b.pinned && b.kind !== 'home' && (!prev || prev.pinned)
+                ? 'Bundles'
+                : null);
+          return (
+            <Fragment key={b.key}>
+              {groupHead && (
+                <div class="group" role="presentation">
+                  {groupHead}
+                </div>
+              )}
+              <BundleRow
+                b={b}
+                rail={rail}
+                active={activeKey.value === b.key}
+                cursor={cursor.value === b.key && focused}
+                onClick={() => {
+                  cursor.value = b.key;
+                  clearTimeout(navTimer.current);
+                  open(b);
+                  focusGmailList();
+                }}
+                onPin={() => togglePin(b)}
+              />
+            </Fragment>
+          );
+        })}
+        {!rail && noData && (
+          <div class="empty">
+            <p>Open your inbox once so bundles can be built from it.</p>
+            <button class="pillbtn" onClick={() => go('#inbox')}>
+              Go to Inbox
+            </button>
+          </div>
+        )}
+        {!rail && !noData && remaining === 0 && (
+          <div class="zero">
+            <div class="zero-mark" aria-hidden="true">✓</div>
+            <b>Inbox zero</b>
+            <p>Every bundle is clear.</p>
+          </div>
+        )}
+      </div>
+
+      {!rail && (
+        <footer class="hint" aria-hidden="true">
+          <span><kbd>←</kbd>panel</span>
+          <span><kbd>↑</kbd><kbd>↓</kbd>move</span>
+          <span><kbd>→</kbd>open</span>
+        </footer>
+      )}
+      {!rail && <ResizeHandle />}
+    </aside>
+  );
+}
+
+function BundleRow(props: { b: Bundle; rail: boolean; active: boolean; cursor: boolean; onClick: () => void; onPin: () => void }) {
+  const { b, rail, active, cursor } = props;
+  const count = b.kind === 'home' && !b.total ? '' : b.done ? '✓' : String(b.total);
+  const cls = ['bun', b.kind, active && 'on', cursor && 'cur', b.done && 'done', b.unread > 0 && 'unread'].filter(Boolean).join(' ');
+  const swatch = b.color ? { '--sw': b.color } : undefined;
+  if (rail) {
+    return (
+      <div id={`gb-${b.key}`} data-key={b.key} role="option" aria-selected={active} class={cls} title={`${b.name}${b.total ? ` · ${b.total}` : ''}`} onClick={props.onClick}>
+        <span class="chip" style={swatch}>
+          {b.kind === 'home' ? <HomeIcon /> : b.name.slice(0, 1).toUpperCase()}
+        </span>
+        {!b.done && b.total > 0 && <i class="badge">{b.total > 99 ? '99+' : b.total}</i>}
+      </div>
+    );
+  }
+  return (
+    <div id={`gb-${b.key}`} data-key={b.key} role="option" aria-selected={active} class={cls} onClick={props.onClick}>
+      <span class="n">
+        {b.kind === 'home' ? <HomeIcon /> : <span class="dot" style={swatch} aria-hidden="true" />}
+        {b.important > 0 && <i class="imp" title={`${b.important} important unread`} />}
+        <span class="name">
+          {b.parent && <span class="parent">{b.parent.split('/').pop()} / </span>}
+          {b.name}
+        </span>
+      </span>
+      <span class="c">{count}</span>
+      {b.senders.length > 0 && <span class="s">{b.done ? 'All clear' : b.senders.join(', ')}</span>}
+      {b.kind === 'label' && (
+        <button
+          class={`pin ${b.pinned ? 'is' : ''}`}
+          title={b.pinned ? 'Unpin (p)' : 'Pin (p)'}
+          aria-label={b.pinned ? `Unpin ${b.name}` : `Pin ${b.name}`}
+          tabIndex={-1}
+          onClick={(e) => {
+            e.stopPropagation();
+            props.onPin();
+          }}
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M6 2h4l-.5 4 2.5 2.5V10H8.6v4h-1.2v-4H4V8.5L6.5 6z" fill="currentColor" />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function HomeIcon() {
+  return (
+    <svg class="home-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.5V10h-3v3.5H3a.5.5 0 0 1-.5-.5z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ResizeHandle() {
+  const onDown = (e: PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = prefs.value.width;
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const onMove = (m: PointerEvent) => {
+      const w = Math.round(Math.min(MAX_W, Math.max(MIN_W, startW + m.clientX - startX)));
+      if (w !== prefs.value.width) prefs.value = { ...prefs.value, width: w };
+    };
+    const onUp = () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+    };
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+  };
+  return <div class="resize" title="Drag to resize" onPointerDown={onDown} />;
+}

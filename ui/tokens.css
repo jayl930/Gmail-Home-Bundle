@@ -1,6 +1,5 @@
 /* Design tokens shared by everything we draw inside our shadow roots. */
 :host {
-  all: initial;
   --font: "Google Sans Text", "Google Sans", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-num: "Google Sans", Roboto, system-ui, sans-serif;
   --bg: #ffffff;

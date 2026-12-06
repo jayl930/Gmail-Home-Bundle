@@ -1,0 +1,52 @@
+/** App state as Preact signals, shared by the panel and the keyboard layer. */
+import { computed, signal } from '@preact/signals';
+import { DEFAULT_SETTINGS, groupRows, homeBundle, type Bundle, type BundleSettings, type RowData } from './bundles/group';
+
+export type Zone = 'panel' | 'list' | 'reader';
+
+export interface UiPrefs {
+  width: number;
+  /** User collapsed the panel by hand. */
+  collapsed: boolean;
+  /** Collapse to a rail while the right split shows an email. */
+  autoCollapse: boolean;
+  /** After a bundle is emptied, go to the next bundle with mail. */
+  autoAdvance: boolean;
+}
+
+export const DEFAULT_PREFS: UiPrefs = { width: 264, collapsed: false, autoCollapse: true, autoAdvance: true };
+
+export const settings = signal<BundleSettings>(DEFAULT_SETTINGS);
+export const prefs = signal<UiPrefs>(DEFAULT_PREFS);
+
+/** Last inbox rows we parsed (Gmail only renders the inbox when it is on screen). */
+export const inboxRows = signal<RowData[]>([]);
+/** When inboxRows was last read from the page. */
+export const inboxSeenAt = signal(0);
+/** Live counts for a bundle whose search is on screen now, keyed by bundle key. */
+export const liveCounts = signal<Record<string, { total: number; unread: number }>>({});
+
+export const activeKey = signal<string | null>(null);
+export const zone = signal<Zone>('list');
+export const readerOpen = signal(false);
+export const splitView = signal(false);
+export const dark = signal(false);
+/** The probe pauses our key layer so it can see Gmail's own behaviour. */
+export const keyLayerPaused = signal(false);
+/** Bumped to ask the panel to take keyboard focus. */
+export const focusPanelTick = signal(0);
+
+export const bundles = computed<Bundle[]>(() => {
+  const live = liveCounts.value;
+  const list = groupRows(inboxRows.value, settings.value).map((b) => {
+    const l = live[b.key];
+    if (!l) return b;
+    const left = settings.value.countMode === 'unread' ? l.unread : l.total;
+    return { ...b, total: l.total, unread: l.unread, done: left === 0 };
+  });
+  return [homeBundle(settings.value, live.home), ...list];
+});
+
+export const railMode = computed(
+  () => prefs.value.collapsed || (prefs.value.autoCollapse && splitView.value && readerOpen.value),
+);

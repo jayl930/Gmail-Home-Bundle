@@ -1,0 +1,47 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const ext = process.argv[2], fixture = fs.readFileSync(process.argv[3], 'utf8'), out = process.argv[4];
+const ctx = await chromium.launchPersistentContext('', { headless: true, executablePath: '/usr/bin/google-chrome', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--headless=new'], viewport: { width: 1280, height: 800 } });
+await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'text/html', body: fixture }));
+const page = await ctx.newPage();
+const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
+await page.goto('https://mail.google.com/mail/u/0/#inbox');
+await page.waitForTimeout(2500);
+const host = page.locator('gmail-bundles-panel');
+console.log('host count', await host.count());
+const info = await page.evaluate(() => { const h = document.querySelector('.gmail-bundles-slot'); return { parent: h?.parentElement?.className, next: h?.nextElementSibling?.className, w: h?.getBoundingClientRect().width, h: h?.getBoundingClientRect().height, rows: [...h.firstElementChild.shadowRoot.querySelectorAll('.bun')].map(b => b.textContent) }; });
+console.log(JSON.stringify(info, null, 1));
+await page.screenshot({ path: out + '/inbox.png' });
+// keyboard: click panel's Work bundle via ArrowLeft then arrows
+await page.mouse.click(900, 300); // focus page (on a row)
+await page.keyboard.press('ArrowDown');
+await page.waitForTimeout(200);
+console.log('cursor after ArrowDown', await page.evaluate(() => [...document.querySelectorAll('tr.zA')].findIndex(r => r.classList.contains('btb'))), await page.evaluate(() => window.__keys));
+await page.keyboard.press('ArrowLeft');
+await page.waitForTimeout(200);
+await page.keyboard.press('ArrowDown');
+await page.keyboard.press('ArrowDown');
+await page.waitForTimeout(500);
+console.log('hash after panel moves', await page.evaluate(() => decodeURIComponent(location.hash)));
+await page.screenshot({ path: out + '/bundle.png' });
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(200);
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(800);
+console.log('reader open', await page.evaluate(() => getComputedStyle(document.getElementById('rd')).display), 'active', await page.evaluate(() => document.activeElement?.className));
+await page.keyboard.press('ArrowDown');
+await page.waitForTimeout(500);
+console.log('reader scrollTop', await page.evaluate(() => document.getElementById('rd').scrollTop));
+await page.screenshot({ path: out + '/reader.png' });
+// typing in an input must not trigger
+await page.evaluate(() => { const i = document.createElement('input'); i.id = 'q'; document.querySelector('.top').append(i); });
+await page.focus('#q'); const before = await page.evaluate(() => location.hash);
+await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowDown');
+console.log('input safe', before === await page.evaluate(() => location.hash), await page.evaluate(() => document.activeElement.id));
+await page.keyboard.press('Escape');
+await page.evaluate(() => document.activeElement.blur());
+await page.keyboard.press('\\');
+await page.waitForTimeout(400);
+await page.screenshot({ path: out + '/rail.png' });
+console.log('errors', errs);
+await ctx.close();

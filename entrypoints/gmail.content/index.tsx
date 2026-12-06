@@ -1,7 +1,18 @@
 import { render } from 'preact';
+import { effect } from '@preact/signals';
 import { ProbeCard } from '../../ui/probe/ProbeCard';
+import { Panel } from '../../ui/panel/Panel';
 import { gmailIsDark } from '../../lib/gmail-dom/theme';
+import { findSlot } from '../../lib/gmail-dom/layout';
+import { watchGmail } from '../../lib/gmail-dom/watch';
+import { installKeyLayer } from '../../lib/keys/controller';
+import { accountKey, loadAndPersist } from '../../lib/persist';
+import { dark, prefs, railMode } from '../../lib/state';
 import '../../ui/probe/probe.css';
+import '../../ui/panel/panel.css';
+
+const RAIL_W = 60;
+const TOGGLE_KEY = '\\';
 
 export default defineContentScript({
   matches: ['https://mail.google.com/*'],
@@ -9,16 +20,102 @@ export default defineContentScript({
   runAt: 'document_idle',
 
   async main(ctx) {
-    // Gmail builds its UI after load; wait for the main area before mounting.
-    await waitFor(() => document.querySelector('div[role="main"]'), 30000);
+    // Gmail builds its UI after load; wait for the main area.
+    await waitFor(() => document.querySelector('div[role="main"]'), 60000);
+    await waitFor(() => (/@/.test(document.title) ? true : null), 5000);
+    await loadAndPersist(accountKey());
 
+    /* ---------- bundles panel ---------- */
+    // A plain wrapper in Gmail's layout row; the shadow host fills it.
+    const host = document.createElement('div');
+    host.dataset.gbHost = '';
+    host.className = 'gmail-bundles-slot';
+    document.body.append(host);
+    const panel = await createShadowRootUi(ctx, {
+      name: 'gmail-bundles-panel',
+      position: 'inline',
+      anchor: host,
+      append: 'first',
+      onMount(container, _shadow, shadowHost) {
+        shadowHost.dataset.gbPanel = '';
+        render(<Panel />, container);
+        return container;
+      },
+      onRemove(container) {
+        if (container) render(null, container);
+      },
+    });
+    panel.mount();
+    const shadowHost = panel.shadowHost;
+
+    let overlay = false;
+    const place = () => {
+      const slot = findSlot();
+      if (slot) {
+        overlay = false;
+        if (host.parentElement !== slot.row || host.nextElementSibling !== slot.column) slot.row.insertBefore(host, slot.column);
+      } else {
+        overlay = true;
+        if (host.parentElement !== document.body) document.body.append(host);
+      }
+      layout();
+    };
+
+    const layout = () => {
+      const w = railMode.value ? RAIL_W : prefs.value.width;
+      const s = host.style;
+      s.setProperty('flex', `0 0 ${w}px`);
+      s.setProperty('width', `${w}px`);
+      s.setProperty('overflow', 'hidden');
+      s.setProperty('transition', 'flex-basis 160ms cubic-bezier(.2,0,0,1), width 160ms cubic-bezier(.2,0,0,1)');
+      if (overlay) {
+        const main = document.querySelector('div[role="main"]');
+        const r = main?.getBoundingClientRect();
+        s.setProperty('position', 'fixed');
+        s.setProperty('z-index', '5');
+        s.setProperty('left', `${Math.round(r?.left ?? 0) - w}px`);
+        s.setProperty('top', `${Math.round(r?.top ?? 64)}px`);
+        s.setProperty('height', `${Math.round(r?.height ?? innerHeight - 64)}px`);
+      } else {
+        for (const p of ['position', 'left', 'top', 'z-index']) s.removeProperty(p);
+        s.setProperty('height', 'auto');
+        s.setProperty('align-self', 'stretch');
+        s.setProperty('display', 'block');
+        s.setProperty('position', 'relative');
+      }
+    };
+    effect(layout);
+    effect(() => {
+      shadowHost.dataset.theme = dark.value ? 'dark' : 'light';
+    });
+
+    place();
+    ctx.setInterval(place, 1500);
+    ctx.addEventListener(window, 'resize', layout);
+
+    const stopWatch = watchGmail(() => {
+      const d = gmailIsDark();
+      if (d !== dark.value) dark.value = d;
+      if (!host.isConnected) place();
+    });
+    ctx.onInvalidated(stopWatch);
+
+    /* ---------- keyboard layer ---------- */
+    const stopKeys = installKeyLayer({
+      toggleKey: TOGGLE_KEY,
+      onToggle: () => (prefs.value = { ...prefs.value, collapsed: !prefs.value.collapsed }),
+    });
+    ctx.onInvalidated(stopKeys);
+
+    /* ---------- milestone 1 probe (dev) ---------- */
     const probe = await createShadowRootUi(ctx, {
       name: 'gmail-bundles-probe',
       position: 'inline',
       anchor: 'body',
       append: 'last',
-      onMount(container, _shadow, host) {
-        host.dataset.theme = gmailIsDark() ? 'dark' : 'light';
+      onMount(container, _shadow, h) {
+        h.dataset.gbHost = '';
+        h.dataset.theme = gmailIsDark() ? 'dark' : 'light';
         render(<ProbeCard />, container);
         return container;
       },

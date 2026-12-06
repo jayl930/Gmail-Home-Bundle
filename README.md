@@ -44,3 +44,11 @@ npm test         # unit tests
 - Listen after Gmail (window, bubble phase). Never capture-phase swallow keys.
 - Never act inside text fields, compose, search, menus or dialogs.
 - Never reorder or hide Gmail's rows.
+
+## Smoke test without Gmail
+
+`e2e/fake-gmail.html` is a tiny stand-in for Gmail's markup and shortcuts.
+`node e2e/smoke.mjs .output/chrome-mv3 e2e/fake-gmail.html <shots-dir>` loads
+the built extension in headless Chrome against it (needs `playwright`). It
+proves mounting, layout, grouping and the arrow-key flow, not Gmail itself;
+the in-page probe covers real Gmail.
