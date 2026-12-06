@@ -22,6 +22,8 @@ await page.waitForTimeout(200);
 await page.keyboard.press('ArrowDown');
 await page.keyboard.press('ArrowDown');
 await page.waitForTimeout(500);
+await page.keyboard.press('ArrowUp'); await page.waitForTimeout(700); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(700);
+console.log('focus kept after Gmail steals it', await page.evaluate(() => document.activeElement?.className));
 console.log('hash after panel moves', await page.evaluate(() => decodeURIComponent(location.hash)));
 await page.screenshot({ path: out + '/bundle.png' });
 await page.keyboard.press('ArrowRight');

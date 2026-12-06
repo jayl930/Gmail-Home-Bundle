@@ -20,6 +20,27 @@ export function Panel() {
   const listRef = useRef<HTMLDivElement>(null);
   const navTimer = useRef<ReturnType<typeof setTimeout>>();
   const [focused, setFocused] = useState(false);
+  /*
+   * Gmail focuses its cursor row whenever a list renders. While the user is
+   * moving through bundles with the keyboard, take focus back, unless they
+   * clicked somewhere in the meantime.
+   */
+  const holdUntil = useRef(0);
+  useEffect(() => {
+    const onPointer = () => (holdUntil.current = 0);
+    const onFocusIn = (e: FocusEvent) => {
+      const list = listRef.current;
+      if (!list || Date.now() > holdUntil.current) return;
+      if (e.composedPath().includes(list)) return;
+      list.focus({ preventScroll: true });
+    };
+    document.addEventListener('pointerdown', onPointer, true);
+    document.addEventListener('focusin', onFocusIn, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+    };
+  }, []);
 
   // Follow Gmail when the user navigates there by other means.
   useSignalEffect(() => {
@@ -47,14 +68,19 @@ export function Panel() {
       delta === 'first' ? 0 : delta === 'last' ? list.length - 1 : Math.min(list.length - 1, Math.max(0, (i < 0 ? 0 : i) + delta));
     const b = list[n]!;
     cursor.value = b.key;
+    holdUntil.current = Date.now() + 2500;
     clearTimeout(navTimer.current);
-    navTimer.current = setTimeout(() => open(b), 140);
+    navTimer.current = setTimeout(() => {
+      holdUntil.current = Date.now() + 2500;
+      open(b);
+    }, 160);
   };
 
   const enter = () => {
     const b = list.find((x) => x.key === cursor.value);
     if (!b) return;
     clearTimeout(navTimer.current);
+    holdUntil.current = 0;
     if (activeKey.value !== b.key) open(b);
     focusGmailList();
   };
@@ -93,6 +119,7 @@ export function Panel() {
         return enter();
       case 'Escape':
         handled();
+        holdUntil.current = 0;
         return focusGmailList();
       case 'p': {
         handled();
@@ -144,6 +171,7 @@ export function Panel() {
           if (!cursor.value) cursor.value = activeKey.value ?? list[0]?.key ?? null;
         }}
         onBlur={() => {
+          if (Date.now() < holdUntil.current) return; // Gmail took focus; we take it back
           setFocused(false);
           if (zone.value === 'panel') zone.value = 'list';
         }}

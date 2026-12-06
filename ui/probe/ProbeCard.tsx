@@ -87,6 +87,17 @@ export function ProbeCard() {
           <h1>Bundles probe</h1>
           <p class="sub">Milestone 1 · checks only, nothing is changed in your mail</p>
         </div>
+        <button
+          class="ghost"
+          title="Reload the extension (after replacing its files), then this page"
+          aria-label="Reload extension"
+          onClick={() => {
+            void browser.runtime.sendMessage({ type: 'gb:reload' });
+            setTimeout(() => location.reload(), 600);
+          }}
+        >
+          ↻
+        </button>
         <button class="ghost" aria-label="Minimise" onClick={() => setOpen(false)}>
           –
         </button>

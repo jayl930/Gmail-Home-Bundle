@@ -10,7 +10,7 @@
  *   there is no loop.
  * The panel handles its own keys inside its shadow root.
  */
-import { q, visibleRows } from '../gmail-dom/selectors';
+import { SEL, q, visibleRows } from '../gmail-dom/selectors';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { expandPanel, focusPanelTick, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
@@ -46,6 +46,13 @@ export function focusGmailList() {
   const a = document.activeElement as HTMLElement | null;
   if (a && a !== document.body) a.blur();
   zone.value = 'list';
+  // Gmail keeps focus on its cursor row; put it back there so Gmail's own keys work.
+  const focusRow = () => {
+    const row = visibleRows().find((r) => r.matches(SEL.cursorRow.join(','))) ?? visibleRows()[0];
+    row?.focus({ preventScroll: true });
+    return !!row;
+  };
+  if (!focusRow()) setTimeout(focusRow, 400);
 }
 
 /** Move focus into the open email so arrows scroll it. */

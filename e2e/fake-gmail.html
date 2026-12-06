@@ -16,7 +16,8 @@ const colors={Newsletters:'rgb(255, 214, 224)',Work:'rgb(179, 239, 211)',Receipt
 function render(filter){document.getElementById('tb').innerHTML=data.filter(d=>!filter||(filter==='__none'?!d[2].length:d[2].includes(filter))).map((d,i)=>`<tr class="zA ${d[3]?'zE':'yO'} ${i===0?'btb':''}"><td><span data-thread-id="#thread-f:${1000+i}"></span><span class="yW"><span email="x${i}@ex.com" name="${d[0]}">${d[0]}</span></span></td><td><div class="ar as">${d[2].map(l=>`<div class="at" title="${l}" style="background:${colors[l]}">${l.split('/').pop()}</div>`).join('')}</div><span class="bog">${d[1]}</span></td></tr>`).join('')}
 function route(){const h=decodeURIComponent(location.hash.replace(/\+/g,' '));const hy=l=>l.toLowerCase().replace(/[\s/&()"'{}[\]<>,;:!?#$%^*+=|\\~`@]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
  const mq=h.match(/label:"([^"]+)"/),mh=h.match(/label:([^\s"]+)/);const m=mq?mq:mh?[0,Object.keys(colors).find(l=>hy(l)===mh[1])||'__nomatch']:null;document.getElementById('rd').style.display='none';
- if(h.includes('has:nouserlabels'))render('__none');else render(m?m[1]:null);window.__routes=(window.__routes||[]).concat(h)}
+ if(h.includes('has:nouserlabels'))render('__none');else render(m?m[1]:null);window.__routes=(window.__routes||[]).concat(h);
+ setTimeout(()=>{const r=document.querySelector('tr.btb');if(r){r.tabIndex=-1;r.focus()}},120)}
 addEventListener('hashchange',route);route();
 // Fake Gmail shortcuts: j/k move cursor, o opens reader. Uses keyCode like Gmail.
 document.addEventListener('keydown',e=>{const rows=[...document.querySelectorAll('tr.zA')];const i=rows.findIndex(r=>r.classList.contains('btb'));
