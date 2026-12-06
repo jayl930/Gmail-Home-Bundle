@@ -4,7 +4,7 @@ import { useSignal, useSignalEffect } from '@preact/signals';
 import type { Bundle } from '../../lib/bundles/group';
 import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
-import { activeKey, bundles, focusPanelTick, inboxRows, inboxSeenAt, prefs, railMode, settings, zone } from '../../lib/state';
+import { activeKey, bundles, focusPanelTick, inboxRows, inboxSeenAt, prefs, railMode, settings, togglePanel, zone } from '../../lib/state';
 
 const MIN_W = 208;
 const MAX_W = 440;
@@ -122,7 +122,7 @@ export function Panel() {
           class="icon"
           title={rail ? 'Expand panel (\\)' : 'Collapse panel (\\)'}
           aria-label={rail ? 'Expand panel' : 'Collapse panel'}
-          onClick={() => (prefs.value = { ...prefs.value, collapsed: !prefs.value.collapsed })}
+          onClick={togglePanel}
         >
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
             <path d={rail ? 'M8 5l5 5-5 5' : 'M12 5l-5 5 5 5'} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />

@@ -7,7 +7,7 @@ import { batch } from '@preact/signals';
 import { q, isVisible, visibleRows } from './selectors';
 import { readVisibleRows } from './rows';
 import { go, searchHash } from './nav';
-import { activeKey, bundles, inboxRows, inboxSeenAt, liveCounts, readerOpen, settings, splitView } from '../state';
+import { activeKey, bundles, inboxRows, inboxSeenAt, liveCounts, railOverride, readerOpen, settings, splitView } from '../state';
 import type { RowData } from '../bundles/group';
 
 const THREAD_ID = /^[A-Za-z0-9]{16,}$/;
@@ -50,6 +50,7 @@ function read() {
   const rowsVisible = visibleRows().length > 0;
   const key = keyForHash();
   batch(() => {
+    if (!open && readerOpen.peek()) railOverride.value = false;
     readerOpen.value = open;
     splitView.value = open && rowsVisible;
     activeKey.value = key;

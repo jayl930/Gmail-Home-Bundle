@@ -7,11 +7,11 @@ import { findSlot } from '../../lib/gmail-dom/layout';
 import { watchGmail } from '../../lib/gmail-dom/watch';
 import { installKeyLayer } from '../../lib/keys/controller';
 import { accountKey, loadAndPersist } from '../../lib/persist';
-import { dark, prefs, railMode } from '../../lib/state';
+import { dark, prefs, railMode, togglePanel } from '../../lib/state';
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
 
-const RAIL_W = 60;
+const RAIL_W = 64;
 const TOGGLE_KEY = '\\';
 
 export default defineContentScript({
@@ -103,7 +103,7 @@ export default defineContentScript({
     /* ---------- keyboard layer ---------- */
     const stopKeys = installKeyLayer({
       toggleKey: TOGGLE_KEY,
-      onToggle: () => (prefs.value = { ...prefs.value, collapsed: !prefs.value.collapsed }),
+      onToggle: togglePanel,
     });
     ctx.onInvalidated(stopKeys);
 

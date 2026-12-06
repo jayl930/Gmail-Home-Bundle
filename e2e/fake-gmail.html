@@ -23,6 +23,7 @@ document.addEventListener('keydown',e=>{const rows=[...document.querySelectorAll
  window.__keys=(window.__keys||[]).concat(e.key+':'+e.keyCode+':'+e.isTrusted);
  if(e.keyCode===74&&i<rows.length-1){rows[i].classList.remove('btb');rows[i+1].classList.add('btb');e.preventDefault()}
  if(e.keyCode===75&&i>0){rows[i].classList.remove('btb');rows[i-1].classList.add('btb');e.preventDefault()}
+ if(e.key==='ArrowLeft'){document.querySelector('nav').tabIndex=0;document.querySelector('nav').focus();e.preventDefault();e.stopPropagation()}
  if(e.keyCode===79){document.getElementById('rd').style.display='block';e.preventDefault()}
 });
 </script></body></html>

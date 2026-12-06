@@ -12,7 +12,7 @@
  */
 import { q, visibleRows } from '../gmail-dom/selectors';
 import { scrollers, sendPageKey } from '../probe/observe';
-import { focusPanelTick, keyLayerPaused, prefs, readerOpen, splitView, zone } from '../state';
+import { expandPanel, focusPanelTick, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
 const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'menu', 'menuitem', 'spinbutton', 'slider']);
 
@@ -133,7 +133,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
           return;
         case 'ArrowLeft':
           e.preventDefault();
-          if (prefs.value.collapsed) prefs.value = { ...prefs.value, collapsed: false };
+          expandPanel();
           focusPanelTick.value++;
           return;
       }
@@ -161,11 +161,32 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       }
     }
   };
+  /*
+   * The one exception to "after Gmail": ← in the list. Gmail uses ← to move
+   * focus to its own sidebar, so we must see it first. We claim nothing else
+   * this way, and only when the list (not the email, a field or a menu) has focus.
+   */
+  const onLeftCapture = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' || !e.isTrusted || keyLayerPaused.value) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (isTypingTarget(e)) return;
+    if (e.composedPath().some((n) => n instanceof HTMLElement && (n.dataset.gbHost !== undefined || n.getAttribute('role') === 'navigation'))) return;
+    if (currentZone() !== 'list' || !visibleRows().length) return;
+    seen.add(e);
+    e.preventDefault();
+    e.stopPropagation();
+    log(e, 'claimed before Gmail: focus panel');
+    expandPanel();
+    focusPanelTick.value++;
+  };
+  window.addEventListener('keydown', onLeftCapture, true);
+
   // Bubble phase only, so Gmail's own handlers run first. Document as well as
   // window, in case Gmail stops propagation at the document.
   document.addEventListener('keydown', onKey, false);
   window.addEventListener('keydown', onKey, false);
   return () => {
+    window.removeEventListener('keydown', onLeftCapture, true);
     document.removeEventListener('keydown', onKey, false);
     window.removeEventListener('keydown', onKey, false);
   };

@@ -47,6 +47,27 @@ export const bundles = computed<Bundle[]>(() => {
   return [homeBundle(settings.value, live.home), ...list];
 });
 
-export const railMode = computed(
-  () => prefs.value.collapsed || (prefs.value.autoCollapse && splitView.value && readerOpen.value),
-);
+/** The user expanded the panel while auto-collapse wanted a rail; cleared when the email closes. */
+export const railOverride = signal(false);
+
+export const autoRail = computed(() => prefs.value.autoCollapse && splitView.value && readerOpen.value);
+
+export const railMode = computed(() => prefs.value.collapsed || (autoRail.value && !railOverride.value));
+
+/** Expand or collapse, whichever the user sees as the opposite of now. */
+export function togglePanel() {
+  if (railMode.peek()) {
+    if (prefs.peek().collapsed) prefs.value = { ...prefs.peek(), collapsed: false };
+    if (autoRail.peek()) railOverride.value = true;
+  } else if (autoRail.peek()) {
+    railOverride.value = false;
+  } else {
+    prefs.value = { ...prefs.peek(), collapsed: true };
+  }
+}
+
+/** Make sure the panel is expanded (e.g. when the user presses ← to reach it). */
+export function expandPanel() {
+  if (prefs.peek().collapsed) prefs.value = { ...prefs.peek(), collapsed: false };
+  if (autoRail.peek()) railOverride.value = true;
+}
