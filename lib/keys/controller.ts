@@ -14,7 +14,7 @@ import { q, visibleRows } from '../gmail-dom/selectors';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { focusPanelTick, keyLayerPaused, prefs, readerOpen, splitView, zone } from '../state';
 
-const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'listbox', 'menu', 'menuitem', 'option', 'spinbutton', 'slider']);
+const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'menu', 'menuitem', 'spinbutton', 'slider']);
 
 export function isTypingTarget(e: Event): boolean {
   for (const n of e.composedPath()) {
@@ -76,13 +76,31 @@ function afterOpen() {
 
 const SCROLL_STEP = 64;
 
+function describeTarget(e: Event): string {
+  const t = e.composedPath()[0] as HTMLElement | undefined;
+  if (!t || !t.tagName) return String(t);
+  const role = t.getAttribute?.('role');
+  return t.tagName.toLowerCase() + (role ? `[role=${role}]` : '') + (t.className && typeof t.className === 'string' ? '.' + t.className.split(/\s+/).slice(0, 3).join('.') : '');
+}
+
 export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void }): () => void {
+  const seen = new WeakSet<Event>();
+  const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', opts.toggleKey]);
+  const log = (e: KeyboardEvent, what: string) => {
+    if (ARROWS.has(e.key)) console.info('[gmail-bundles] key', e.key, '→', what, '| target:', describeTarget(e), '| zone:', zone.peek());
+  };
   const onKey = (e: KeyboardEvent) => {
-    if (!e.isTrusted || e.defaultPrevented || keyLayerPaused.value) return;
+    // We listen on both document and window (after Gmail on each); act once.
+    if (seen.has(e)) return;
+    seen.add(e);
+    if (!e.isTrusted) return;
+    if (keyLayerPaused.value) return log(e, 'skipped: probe running');
+    if (e.defaultPrevented) return log(e, 'skipped: Gmail handled it');
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (isTypingTarget(e)) return;
+    if (isTypingTarget(e)) return log(e, 'skipped: typing target');
     // Events from inside our panel are the panel's business.
     if (e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.gbHost !== undefined)) return;
+    log(e, `handling (reader ${readerOpen.value ? 'open' : 'closed'}, split ${splitView.value}, rows ${visibleRows().length})`);
 
     if (e.key === opts.toggleKey && !e.shiftKey) {
       e.preventDefault();
@@ -143,6 +161,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       }
     }
   };
+  // Bubble phase only, so Gmail's own handlers run first. Document as well as
+  // window, in case Gmail stops propagation at the document.
+  document.addEventListener('keydown', onKey, false);
   window.addEventListener('keydown', onKey, false);
-  return () => window.removeEventListener('keydown', onKey, false);
+  return () => {
+    document.removeEventListener('keydown', onKey, false);
+    window.removeEventListener('keydown', onKey, false);
+  };
 }
