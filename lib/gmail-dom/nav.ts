@@ -16,7 +16,7 @@ export function hyphenLabel(name: string): string {
 
 export type LabelForm = 'quoted' | 'hyphen';
 
-export function labelTerm(name: string, form: LabelForm = 'quoted'): string {
+export function labelTerm(name: string, form: LabelForm = 'hyphen'): string {
   return form === 'quoted' ? `label:"${name.replace(/"/g, '')}"` : `label:${hyphenLabel(name)}`;
 }
 
@@ -25,7 +25,11 @@ export function searchHash(query: string): string {
   return '#search/' + encodeURIComponent(query).replace(/%20/g, '+');
 }
 
-export function bundleQuery(label: string, form: LabelForm = 'quoted'): string {
+/**
+ * Hyphen form is how Gmail itself writes label searches; the quoted form
+ * returned nothing for nested labels with spaces on real Gmail (2026-12-06).
+ */
+export function bundleQuery(label: string, form: LabelForm = 'hyphen'): string {
   return `in:inbox ${labelTerm(label, form)}`;
 }
 

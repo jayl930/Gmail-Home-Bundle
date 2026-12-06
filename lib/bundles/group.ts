@@ -1,7 +1,7 @@
 /**
  * Turns inbox rows into bundles. Pure functions, no DOM: easy to test.
  */
-import { bundleQuery, NO_LABEL_QUERY } from '../gmail-dom/nav';
+import { bundleQuery, NO_LABEL_QUERY, type LabelForm } from '../gmail-dom/nav';
 
 export interface RowData {
   id: string | null;
@@ -50,6 +50,8 @@ export interface BundleSettings {
   countMode: 'all' | 'unread';
   showNoLabel: boolean;
   home: HomeSection[];
+  /** Search form that worked for a label, learned when the other returned nothing. */
+  labelForms?: Record<string, LabelForm>;
 }
 
 export const DEFAULT_SETTINGS: BundleSettings = {
@@ -131,7 +133,7 @@ export function groupRows(rows: RowData[], s: BundleSettings): Bundle[] {
     makeBundle('label', 'label:' + l, byLabel.get(l)!, s, {
       label: l,
       ...splitPath(l),
-      query: bundleQuery(l),
+      query: bundleQuery(l, s.labelForms?.[l]),
       color: colors.get(l) ?? '',
       pinned: s.pinned.includes(l),
     });

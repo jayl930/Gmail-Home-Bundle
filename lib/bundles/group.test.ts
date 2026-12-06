@@ -48,7 +48,7 @@ describe('groupRows', () => {
 
   it('splits nested label paths and builds a quoted query', () => {
     const b = groupRows([row(['3.Projects/1. On prem/Hmsec'])], { ...DEFAULT_SETTINGS, showNoLabel: false });
-    expect(b[0]).toMatchObject({ name: 'Hmsec', parent: '3.Projects/1. On prem', query: 'in:inbox label:"3.Projects/1. On prem/Hmsec"' });
+    expect(b[0]).toMatchObject({ name: 'Hmsec', parent: '3.Projects/1. On prem', query: 'in:inbox label:3.projects-1.-on-prem-hmsec' });
   });
 
   it('counts important only when unread, and ranks top senders', () => {
@@ -71,7 +71,8 @@ describe('queries', () => {
     );
   });
   it('encodes search hashes like Gmail', () => {
-    expect(searchHash(bundleQuery('My Work'))).toBe('#search/in%3Ainbox+label%3A%22My+Work%22');
+    expect(searchHash(bundleQuery('My Work', 'quoted'))).toBe('#search/in%3Ainbox+label%3A%22My+Work%22');
+    expect(searchHash(bundleQuery('My Work'))).toBe('#search/in%3Ainbox+label%3Amy-work');
   });
   it('hyphenates label names', () => {
     expect(hyphenLabel('3.Projects/1. On prem')).toBe('3.projects-1.-on-prem');

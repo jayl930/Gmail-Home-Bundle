@@ -6,8 +6,8 @@
 import { batch } from '@preact/signals';
 import { q, isVisible, visibleRows } from './selectors';
 import { readVisibleRows } from './rows';
-import { searchHash } from './nav';
-import { activeKey, bundles, inboxRows, inboxSeenAt, liveCounts, readerOpen, splitView } from '../state';
+import { go, searchHash } from './nav';
+import { activeKey, bundles, inboxRows, inboxSeenAt, liveCounts, readerOpen, settings, splitView } from '../state';
 import type { RowData } from '../bundles/group';
 
 const THREAD_ID = /^[A-Za-z0-9]{16,}$/;
@@ -60,6 +60,9 @@ function read() {
       // The inbox is the source of truth again; drop per-bundle live counts.
       const lc = liveCounts.value;
       if (Object.keys(lc).some((k) => k !== 'home')) liveCounts.value = lc.home ? { home: lc.home } : {};
+    } else if (key && !rowsVisible && !open && expectedTotal(key) > 0) {
+      // Gmail found nothing, but the inbox had mail with this label: the search form may be wrong.
+      scheduleFallback(key);
     } else if (key && (rowsVisible || !open)) {
       const rows = readVisibleRows();
       const c = { total: rows.length, unread: rows.filter((r) => r.unread).length };
@@ -67,6 +70,31 @@ function read() {
       if (!prev || prev.total !== c.total || prev.unread !== c.unread) liveCounts.value = { ...liveCounts.value, [key]: c };
     }
   });
+}
+
+function expectedTotal(key: string): number {
+  return bundles.peek().find((b) => b.key === key)?.total ?? 0;
+}
+
+const triedFallback = new Set<string>();
+let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** If a label search stays empty, switch that label to the other search form and retry once. */
+function scheduleFallback(key: string) {
+  if (!key.startsWith('label:') || triedFallback.has(key)) return;
+  const hash = location.hash;
+  clearTimeout(fallbackTimer);
+  fallbackTimer = setTimeout(() => {
+    if (location.hash !== hash || visibleRows().length) return;
+    const label = key.slice('label:'.length);
+    triedFallback.add(key);
+    const s = settings.peek();
+    const cur = s.labelForms?.[label] ?? 'hyphen';
+    const next = cur === 'hyphen' ? 'quoted' : 'hyphen';
+    settings.value = { ...s, labelForms: { ...s.labelForms, [label]: next } };
+    const b = bundles.peek().find((x) => x.key === key);
+    if (b) go(searchHash(b.query));
+  }, 1500);
 }
 
 export function watchGmail(onChange?: () => void): () => void {
