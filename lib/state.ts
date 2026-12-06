@@ -12,9 +12,11 @@ export interface UiPrefs {
   autoCollapse: boolean;
   /** After a bundle is emptied, go to the next bundle with mail. */
   autoAdvance: boolean;
+  /** With right split, hide the reading pane while no email is open. */
+  hideEmptyPane: boolean;
 }
 
-export const DEFAULT_PREFS: UiPrefs = { width: 264, collapsed: false, autoCollapse: true, autoAdvance: true };
+export const DEFAULT_PREFS: UiPrefs = { width: 264, collapsed: false, autoCollapse: true, autoAdvance: true, hideEmptyPane: true };
 
 export const settings = signal<BundleSettings>(DEFAULT_SETTINGS);
 export const prefs = signal<UiPrefs>(DEFAULT_PREFS);

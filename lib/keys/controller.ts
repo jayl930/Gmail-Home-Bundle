@@ -11,6 +11,7 @@
  * The panel handles its own keys inside its shadow root.
  */
 import { SEL, q, visibleRows } from '../gmail-dom/selectors';
+import { readerRoot } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { expandPanel, focusPanelTick, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
@@ -29,16 +30,23 @@ export function isTypingTarget(e: Event): boolean {
 
 /** The scrollable area of the open email. */
 function readerScroller(): HTMLElement | null {
-  const reader = q('reader');
+  const reader = readerRoot();
   if (!reader) return null;
-  const body = q('messageBody') ?? reader;
+  const body = q('messageBody', reader) ?? reader;
   return scrollers().find((s) => s !== document.scrollingElement && s.contains(body)) ?? null;
 }
 
 function focusInReader(): boolean {
-  const reader = q('reader');
+  const reader = readerRoot();
   const a = document.activeElement;
   return !!reader && !!a && a !== document.body && (reader.contains(a) || !!readerScroller()?.contains(a));
+}
+
+/** Close the open email the way Gmail does (u): back to the list, or empty the split pane. */
+function closeEmail() {
+  sendPageKey('u', 'KeyU', 85, false, 'body');
+  zone.value = 'list';
+  setTimeout(focusGmailList, 150);
 }
 
 /** Put focus on Gmail's page (not an input) so Gmail's shortcuts apply. */
@@ -158,27 +166,31 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
         case 'ArrowLeft':
         case 'Escape':
           e.preventDefault();
-          if (splitView.value) {
-            focusGmailList();
-          } else {
-            sendPageKey('u', 'KeyU', 85, false, 'body');
-            zone.value = 'list';
-          }
+          closeEmail();
           return;
       }
     }
   };
   /*
-   * The one exception to "after Gmail": ← in the list. Gmail uses ← to move
-   * focus to its own sidebar, so we must see it first. We claim nothing else
-   * this way, and only when the list (not the email, a field or a menu) has focus.
+   * The one exception to "after Gmail": ←. Gmail uses ← to move focus to its
+   * own sidebar, so we must see it first. In the list it goes to our panel; in
+   * an open email it closes the email (Gmail's u). Never in fields or menus.
    */
   const onLeftCapture = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' || !e.isTrusted || keyLayerPaused.value) return;
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (isTypingTarget(e)) return;
     if (e.composedPath().some((n) => n instanceof HTMLElement && (n.dataset.gbHost !== undefined || n.getAttribute('role') === 'navigation'))) return;
-    if (currentZone() !== 'list' || !visibleRows().length) return;
+    const z = currentZone();
+    if (z === 'reader') {
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      log(e, 'claimed before Gmail: close email');
+      closeEmail();
+      return;
+    }
+    if (!visibleRows().length) return;
     seen.add(e);
     e.preventDefault();
     e.stopPropagation();

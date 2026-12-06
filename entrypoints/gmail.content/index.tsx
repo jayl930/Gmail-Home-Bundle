@@ -4,6 +4,7 @@ import { ProbeCard } from '../../ui/probe/ProbeCard';
 import { Panel } from '../../ui/panel/Panel';
 import { gmailIsDark } from '../../lib/gmail-dom/theme';
 import { findSlot } from '../../lib/gmail-dom/layout';
+import { installPageStyle } from '../../lib/gmail-dom/reader';
 import { watchGmail } from '../../lib/gmail-dom/watch';
 import { installKeyLayer } from '../../lib/keys/controller';
 import { accountKey, loadAndPersist } from '../../lib/persist';
@@ -93,6 +94,7 @@ export default defineContentScript({
     ctx.setInterval(place, 1500);
     ctx.addEventListener(window, 'resize', layout);
 
+    installPageStyle();
     const stopWatch = watchGmail(() => {
       const d = gmailIsDark();
       if (d !== dark.value) dark.value = d;
