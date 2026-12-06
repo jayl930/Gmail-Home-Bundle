@@ -1,0 +1,46 @@
+# Gmail Home Bundle
+
+A Chrome extension (Manifest V3) that adds a bundles panel beside Gmail's own
+thread list and reader. Bundles group your inbox by label; arrow keys move
+between the panel, the list and the open email. No Gmail API and no server:
+everything comes from the signed-in Gmail tab.
+
+Stack: [WXT](https://wxt.dev) + TypeScript + Preact. Permissions: `storage`
+and `https://mail.google.com/*` only.
+
+## Load it in Chrome
+
+1. Get a build: either `npm run build` (output in `.output/chrome-mv3`) or
+   unzip a `gmail-bundles-<version>-chrome.zip` from the project folder.
+2. Open `chrome://extensions`, turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the `chrome-mv3` folder (or the unzipped
+   folder, the one that holds `manifest.json`).
+4. Open or reload Gmail.
+
+To update: replace the folder's contents, then click the reload arrow on the
+extension's card in `chrome://extensions` and reload Gmail.
+
+## Develop
+
+```sh
+npm install
+npm run dev      # opens Chrome with the extension and hot reload
+npm run build    # production build
+npm run compile  # type-check
+npm test         # unit tests
+```
+
+## Layout
+
+- `entrypoints/gmail.content/` — mounts our UI in Shadow DOM inside Gmail.
+- `entrypoints/gmail-main.content.ts` — tiny page-world helper that sends
+  keys to Gmail the way Gmail expects them.
+- `lib/gmail-dom/` — the only code that knows Gmail's markup.
+- `lib/probe/` — milestone 1 checks against real Gmail.
+- `ui/` — Preact components and design tokens.
+
+## Rules for the keyboard layer
+
+- Listen after Gmail (window, bubble phase). Never capture-phase swallow keys.
+- Never act inside text fields, compose, search, menus or dialogs.
+- Never reorder or hide Gmail's rows.

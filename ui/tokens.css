@@ -1,0 +1,51 @@
+/* Design tokens shared by everything we draw inside our shadow roots. */
+:host {
+  all: initial;
+  --font: "Google Sans Text", "Google Sans", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "Google Sans", Roboto, system-ui, sans-serif;
+  --bg: #ffffff;
+  --bg-sunk: #f6f8fc;
+  --bg-hover: rgba(11, 87, 208, 0.06);
+  --bg-sel: #d3e3fd;
+  --ink: #1f1f1f;
+  --ink-2: #444746;
+  --ink-3: #747775;
+  --line: #e3e6ea;
+  --accent: #0b57d0;
+  --accent-ink: #ffffff;
+  --ok: #146c2e;
+  --ok-bg: #e6f4ea;
+  --bad: #b3261e;
+  --bad-bg: #fce8e6;
+  --gold: #e8a400;
+  --focus: #0b57d0;
+  --r-s: 6px;
+  --r-m: 10px;
+  --r-l: 16px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.12);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --t: 160ms;
+  color-scheme: light;
+}
+:host([data-theme="dark"]) {
+  --bg: #1f1f1f;
+  --bg-sunk: #121212;
+  --bg-hover: rgba(168, 199, 250, 0.08);
+  --bg-sel: #004a77;
+  --ink: #e3e3e3;
+  --ink-2: #c4c7c5;
+  --ink-3: #8e918f;
+  --line: #3c4043;
+  --accent: #a8c7fa;
+  --accent-ink: #062e6f;
+  --ok: #6dd58c;
+  --ok-bg: #0f3b1d;
+  --bad: #f2b8b5;
+  --bad-bg: #410e0b;
+  --focus: #a8c7fa;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) {
+  :host { --t: 0ms; }
+}
