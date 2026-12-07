@@ -77,6 +77,11 @@ function markNav(to = location.hash) {
 let rescan: () => void = () => {};
 let rescanTimer: ReturnType<typeof setTimeout> | undefined;
 
+/** Gmail is still showing the previous list after a navigation. */
+export function listLoading(): boolean {
+  return viewIsStale();
+}
+
 function viewIsStale(): boolean {
   if (staleSig === null) return false;
   // Read again when the wait runs out, even if nothing on the page changes.
@@ -111,7 +116,10 @@ function read() {
       // The inbox is the source of truth again; drop per-bundle live counts.
       const lc = liveCounts.value;
       if (Object.keys(lc).some((k) => k !== 'home')) liveCounts.value = lc.home ? { home: lc.home } : {};
-    } else if (key) {
+    } else if (rowsVisible && !open && normHash(listHash()).startsWith('#search/in:inbox ')) {
+      upsertInbox();
+    }
+    if (key && !isInboxView()) {
       if (rowsVisible) {
         const rows = readVisibleRows();
         setLive(key, rows);
@@ -189,8 +197,40 @@ function dropGone(rows: { id: string | null }[]) {
   const kept = inboxRows.peek().filter((r) => !r.id || !goneSet.has(r.id));
   if (kept.length !== inboxRows.peek().length) {
     dbg('left the list (archived here)', gone.length);
+    lastDropped = { rows: inboxRows.peek().filter((r) => r.id && goneSet.has(r.id)), at: Date.now() };
     inboxRows.value = kept;
   }
+}
+
+let lastDropped: { rows: RowData[]; at: number } | null = null;
+
+/*
+ * Gmail's Undo (z, or the toast's Undo link) puts archived conversations
+ * back. Put them back in our inbox snapshot too, so their bundles return.
+ */
+export function restoreDropped() {
+  if (!lastDropped || Date.now() - lastDropped.at > 30000) return;
+  const have = new Set(inboxRows.peek().map((r) => r.id));
+  const back = lastDropped.rows.filter((r) => !have.has(r.id));
+  lastDropped = null;
+  if (!back.length) return;
+  dbg('undo: back in the inbox', back.length);
+  inboxRows.value = [...inboxRows.peek(), ...back];
+  // The bundle we left shows its mail again.
+  const lc = { ...liveCounts.peek() };
+  for (const r of back) for (const l of r.labels) delete lc['label:' + l];
+  liveCounts.value = lc;
+}
+
+/*
+ * Every row in an in:inbox search is inbox mail. Add any we don't know
+ * (new mail, or mail back from Undo) so its bundle shows without a trip to
+ * the inbox.
+ */
+function upsertInbox() {
+  const have = new Set(inboxRows.peek().map((r) => r.id));
+  const add = readVisibleRows().map(strip).filter((r) => r.id && !have.has(r.id));
+  if (add.length) inboxRows.value = [...inboxRows.peek(), ...add];
 }
 
 /** Forget included conversations that have left the inbox. */

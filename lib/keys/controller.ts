@@ -14,7 +14,9 @@ import { SEL, q, visibleRows } from '../gmail-dom/selectors';
 import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
-import { expandPanel, focusPanel, keyLayerPaused, readerOpen, splitView, zone } from '../state';
+import { archiveBundle } from './bundleArchive';
+import { restoreDropped } from '../gmail-dom/watch';
+import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
 const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'menu', 'menuitem', 'spinbutton', 'slider']);
 
@@ -222,9 +224,23 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
    * - In an open email: ↑ ↓ scroll it, Esc closes it.
    * Never in fields, menus or dialogs, and never in Gmail's sidebar.
    */
-  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e']);
+  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e', 'E']);
   const onCapture = (e: KeyboardEvent) => {
     if (!CAPTURED.has(e.key) || !e.isTrusted || keyLayerPaused.value) return;
+    if ((e.key === 'E' || e.key === 'e') && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Shift+E in a bundle's list: archive the whole bundle.
+      if (isTypingTarget(e)) return;
+      const t = e.composedPath()[0];
+      const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]'));
+      const b = bundles.peek().find((x) => x.key === activeKey.peek());
+      if (!inList || !b || b.kind === 'home') return;
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      log(e, 'claimed before Gmail: archive bundle');
+      void archiveBundle(b);
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (isTypingTarget(e)) return;
     if (e.composedPath().some((n) => n instanceof HTMLElement && (n.dataset.gbHost !== undefined || n.getAttribute('role') === 'navigation'))) return;
@@ -294,12 +310,25 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
   };
   window.addEventListener('keydown', onCapture, true);
 
+  // Gmail's Undo: z, or the Undo link in its toast.
+  const onUndoKey = (e: KeyboardEvent) => {
+    if (e.key === 'z' && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingTarget(e)) setTimeout(restoreDropped, 300);
+  };
+  const onUndoClick = (e: MouseEvent) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (t?.closest('#link_undo') || (t?.closest('[role="alert"]') && t.textContent?.trim() === 'Undo')) setTimeout(restoreDropped, 300);
+  };
+  window.addEventListener('keydown', onUndoKey, true);
+  document.addEventListener('click', onUndoClick, true);
+
   // Bubble phase only, so Gmail's own handlers run first. Document as well as
   // window, in case Gmail stops propagation at the document.
   document.addEventListener('keydown', onKey, false);
   window.addEventListener('keydown', onKey, false);
   return () => {
     window.removeEventListener('keydown', onCapture, true);
+    window.removeEventListener('keydown', onUndoKey, true);
+    document.removeEventListener('click', onUndoClick, true);
     document.removeEventListener('keydown', onKey, false);
     window.removeEventListener('keydown', onKey, false);
   };

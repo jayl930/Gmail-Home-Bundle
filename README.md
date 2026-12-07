@@ -39,9 +39,29 @@ npm test         # unit tests
 - `lib/probe/` — milestone 1 checks against real Gmail.
 - `ui/` — Preact components and design tokens.
 
+## Keys
+
+| Where | Key | Does |
+|---|---|---|
+| List | ↑ ↓ | Move Gmail's cursor |
+| List | → / Enter | Open the email |
+| List | ← | Go to the bundles panel |
+| List | e | Archive the email under the cursor (Gmail alone needs `x` first) |
+| List or panel | Shift+E | Archive the whole bundle (one page, up to 50), then go to the next bundle with mail. Gmail's Undo / `z` brings it back |
+| Open email | ↑ ↓ | Scroll |
+| Open email | ← / Esc | Close it, back to where you were |
+| Panel | ↑ ↓ Home End | Move (the list follows) |
+| Panel | → / Enter | Into the list |
+| Panel | p | Pin / unpin |
+| Anywhere | \ | Collapse / expand the panel |
+
+All other Gmail keys (`x`, `#`, `s`, `l`, `v`, `Shift+I`…) work as usual in the list.
+
 ## Rules for the keyboard layer
 
-- Listen after Gmail (window, bubble phase). Never capture-phase swallow keys.
+- Listen after Gmail (window, bubble phase). Claim a key in the capture phase
+  only where Gmail would misuse it (← → ↑ ↓ Esc on the list and open email,
+  e and Shift+E in the list), never in fields, menus or dialogs.
 - Never act inside text fields, compose, search, menus or dialogs.
 - Never reorder or hide Gmail's rows.
 

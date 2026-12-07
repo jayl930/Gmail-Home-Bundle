@@ -4,6 +4,7 @@ import { useSignal, useSignalEffect } from '@preact/signals';
 import type { Bundle } from '../../lib/bundles/group';
 import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
+import { archiveBundle } from '../../lib/keys/bundleArchive';
 import { dbg } from '../../lib/debug';
 import { activeKey, bundles, inboxRows, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
 
@@ -156,8 +157,20 @@ export function Panel() {
         if (b) togglePin(b);
         return;
       }
-      case 'e':
       case 'E':
+      case 'e': {
+        handled();
+        if (!e.shiftKey) return; // plain e: Gmail would act on its own cursor row
+        const b = list.find((x) => x.key === cursor.value);
+        if (!b || b.kind === 'home') return;
+        // Keep the keyboard here while Gmail re-renders, then follow to the next bundle.
+        holdUntil.current = Date.now() + 8000;
+        void archiveBundle(b).then((r) => {
+          if (r?.next) cursor.value = r.next.key;
+          holdUntil.current = Date.now() + 2500;
+        });
+        return;
+      }
       case 'x':
       case '#':
       case 's':
