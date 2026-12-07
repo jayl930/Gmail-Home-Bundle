@@ -4,7 +4,8 @@ import { useSignal, useSignalEffect } from '@preact/signals';
 import type { Bundle } from '../../lib/bundles/group';
 import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
-import { activeKey, bundles, focusPanelTick, inboxRows, inboxSeenAt, prefs, railMode, settings, togglePanel, zone } from '../../lib/state';
+import { dbg } from '../../lib/debug';
+import { activeKey, bundles, inboxRows, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
 
 const MIN_W = 208;
 const MAX_W = 440;
@@ -17,6 +18,7 @@ let settleTimer: ReturnType<typeof setTimeout> | undefined;
  */
 function open(b: Bundle) {
   const hash = searchHash(b.query);
+  dbg('open', b.key);
   go(hash);
   clearTimeout(settleTimer);
   let tries = 0;
@@ -49,6 +51,7 @@ export function Panel() {
       const list = listRef.current;
       if (!list || Date.now() > holdUntil.current) return;
       if (e.composedPath().includes(list)) return;
+      dbg('focus stolen by', (e.target as HTMLElement)?.tagName, '→ taking it back');
       list.focus({ preventScroll: true });
     };
     document.addEventListener('pointerdown', onPointer, true);
@@ -62,15 +65,21 @@ export function Panel() {
   // Follow Gmail when the user navigates there by other means.
   useSignalEffect(() => {
     const k = activeKey.value;
-    if (k && zone.peek() !== 'panel') cursor.value = k;
+    if (k && zone.peek() !== 'panel') {
+      dbg('cursor follows Gmail', k);
+      cursor.value = k;
+    }
   });
 
   // The keyboard layer asks for focus (← from the list).
-  useSignalEffect(() => {
-    if (focusPanelTick.value === 0) return;
-    cursor.value = activeKey.peek() ?? cursor.peek() ?? bundles.peek()[0]?.key ?? null;
-    listRef.current?.focus({ preventScroll: true });
-  });
+  useEffect(() => {
+    registerPanelFocus(() => {
+      cursor.value = activeKey.peek() ?? cursor.peek() ?? bundles.peek()[0]?.key ?? null;
+      dbg('panel focus requested, cursor', cursor.peek());
+      listRef.current?.focus({ preventScroll: true });
+    });
+    return () => registerPanelFocus(null);
+  }, []);
 
   // Keep the cursor row in view.
   useEffect(() => {
@@ -84,6 +93,7 @@ export function Panel() {
     const n =
       delta === 'first' ? 0 : delta === 'last' ? list.length - 1 : Math.min(list.length - 1, Math.max(0, (i < 0 ? 0 : i) + delta));
     const b = list[n]!;
+    dbg('move', delta, cursor.peek(), '→', b.key, 'i', i);
     cursor.value = b.key;
     holdUntil.current = Date.now() + 2500;
     clearTimeout(navTimer.current);
@@ -95,6 +105,7 @@ export function Panel() {
 
   const enter = () => {
     const b = list.find((x) => x.key === cursor.value);
+    dbg('enter', cursor.value, 'active', activeKey.value);
     if (!b) return;
     clearTimeout(navTimer.current);
     holdUntil.current = 0;
@@ -110,6 +121,7 @@ export function Panel() {
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
+    dbg('panel key', e.key, 'cursor', cursor.peek());
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const handled = () => {
       e.preventDefault();
@@ -183,11 +195,13 @@ export function Panel() {
         aria-activedescendant={cursor.value ? `gb-${cursor.value}` : undefined}
         onKeyDown={onKeyDown}
         onFocus={() => {
+          dbg('panel focus');
           setFocused(true);
           zone.value = 'panel';
-          if (!cursor.value) cursor.value = activeKey.value ?? list[0]?.key ?? null;
+          if (!cursor.peek()) cursor.value = activeKey.peek() ?? list[0]?.key ?? null;
         }}
         onBlur={() => {
+          dbg('panel blur', Date.now() < holdUntil.current ? '(held)' : '');
           if (Date.now() < holdUntil.current) return; // Gmail took focus; we take it back
           setFocused(false);
           if (zone.value === 'panel') zone.value = 'list';

@@ -35,8 +35,18 @@ export const splitView = signal(false);
 export const dark = signal(false);
 /** The probe pauses our key layer so it can see Gmail's own behaviour. */
 export const keyLayerPaused = signal(false);
-/** Bumped to ask the panel to take keyboard focus. */
-export const focusPanelTick = signal(0);
+/*
+ * Ask the panel to take keyboard focus. Synchronous on purpose: the key
+ * after ← must already land in the panel (a deferred effect let the next ↑
+ * reach Gmail's list instead).
+ */
+let panelFocuser: (() => void) | null = null;
+export function registerPanelFocus(fn: (() => void) | null) {
+  panelFocuser = fn;
+}
+export function focusPanel() {
+  panelFocuser?.();
+}
 
 export const bundles = computed<Bundle[]>(() => {
   const live = liveCounts.value;

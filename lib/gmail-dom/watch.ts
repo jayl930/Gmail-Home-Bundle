@@ -1,3 +1,4 @@
+import { dbg } from '../debug';
 /**
  * Watches Gmail's main area and keeps our state in step: inbox rows, which
  * bundle is on screen, live counts, and whether an email is open.
@@ -54,6 +55,7 @@ function read() {
     if (!open && readerOpen.peek()) railOverride.value = false;
     readerOpen.value = open;
     splitView.value = open && rowsVisible;
+    if (activeKey.peek() !== key) dbg('activeKey', activeKey.peek(), '→', key, location.hash);
     activeKey.value = key;
     if (isInboxView() && rowsVisible) {
       const rows = readVisibleRows().map(strip);
@@ -62,41 +64,84 @@ function read() {
       // The inbox is the source of truth again; drop per-bundle live counts.
       const lc = liveCounts.value;
       if (Object.keys(lc).some((k) => k !== 'home')) liveCounts.value = lc.home ? { home: lc.home } : {};
-    } else if (key && !rowsVisible && !open && expectedTotal(key) > 0) {
-      // Gmail found nothing, but the inbox had mail with this label: the search form may be wrong.
-      scheduleFallback(key);
-    } else if (key && (rowsVisible || !open)) {
-      const rows = readVisibleRows();
-      const c = { total: rows.length, unread: rows.filter((r) => r.unread).length };
-      const prev = liveCounts.value[key];
-      if (!prev || prev.total !== c.total || prev.unread !== c.unread) liveCounts.value = { ...liveCounts.value, [key]: c };
+    } else if (key) {
+      const here = listHash();
+      if (rowsVisible) {
+        seenRowsOn = here;
+        setLive(key, readVisibleRows());
+      } else if (!open && gmailSaysNoResults()) {
+        // Gmail found nothing. If this view never showed mail but the inbox
+        // has mail with this label, the search form may be wrong: try the
+        // other form once. If mail was here and went (archived), it is empty.
+        if (seenRowsOn !== here && inboxCount(key) > 0 && scheduleFallback(key)) return;
+        setLive(key, []);
+      }
+      // Otherwise Gmail is still loading: keep the last counts.
     }
   });
 }
 
-function expectedTotal(key: string): number {
-  return bundles.peek().find((b) => b.key === key)?.total ?? 0;
+/*
+ * Gmail's own "No messages matched your search." cell (td.TC, verified
+ * 2026-12-07). Zero rows alone is not enough: while a search loads, the list
+ * is briefly empty too, and treating that as "nothing found" flipped a
+ * working label to the wrong search form.
+ */
+function gmailSaysNoResults(): boolean {
+  return [...document.querySelectorAll<HTMLElement>('div[role="main"] td.TC')].some((td) => td.offsetParent !== null && td.textContent!.trim().length > 0);
+}
+
+let seenRowsOn = '';
+
+function setLive(key: string, rows: { unread: boolean }[]) {
+  const c = { total: rows.length, unread: rows.filter((r) => r.unread).length };
+  const prev = liveCounts.peek()[key];
+  if (!prev || prev.total !== c.total || prev.unread !== c.unread) liveCounts.value = { ...liveCounts.peek(), [key]: c };
+}
+
+/** How many inbox threads carried this label when we last saw the inbox. */
+function inboxCount(key: string): number {
+  if (!key.startsWith('label:')) return 0;
+  const label = key.slice('label:'.length);
+  return inboxRows.peek().filter((r) => r.labels.includes(label)).length;
 }
 
 const triedFallback = new Set<string>();
 let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+let fallbackFor = '';
 
 /** If a label search stays empty, switch that label to the other search form and retry once. */
-function scheduleFallback(key: string) {
-  if (!key.startsWith('label:') || triedFallback.has(key)) return;
+function scheduleFallback(key: string): boolean {
+  if (!key.startsWith('label:')) return false;
+  if (triedFallback.has(key)) {
+    // Both forms found nothing: the bundle really is empty. Go back to the
+    // default form so a stale switch never sticks.
+    const label = key.slice('label:'.length);
+    const s = settings.peek();
+    if (s.labelForms?.[label]) {
+      const { [label]: _drop, ...rest } = s.labelForms;
+      settings.value = { ...s, labelForms: rest };
+    }
+    return false;
+  }
   const hash = location.hash;
+  if (fallbackFor === hash) return true; // already waiting
   clearTimeout(fallbackTimer);
+  fallbackFor = hash;
   fallbackTimer = setTimeout(() => {
-    if (location.hash !== hash || visibleRows().length) return;
+    fallbackFor = '';
+    if (location.hash !== hash || visibleRows().length || !gmailSaysNoResults()) return;
     const label = key.slice('label:'.length);
     triedFallback.add(key);
+    dbg('label search found nothing, switching form', label);
     const s = settings.peek();
     const cur = s.labelForms?.[label] ?? 'hyphen';
     const next = cur === 'hyphen' ? 'quoted' : 'hyphen';
     settings.value = { ...s, labelForms: { ...s.labelForms, [label]: next } };
     const b = bundles.peek().find((x) => x.key === key);
     if (b) go(searchHash(b.query));
-  }, 1500);
+  }, 600);
+  return true;
 }
 
 export function watchGmail(onChange?: () => void): () => void {
