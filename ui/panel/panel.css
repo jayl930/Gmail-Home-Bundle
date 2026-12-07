@@ -57,11 +57,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 7px 10px 8px; margin-bottom: 1px;
   border-radius: var(--r-m);
   cursor: pointer;
-  transition: background var(--t) var(--ease), opacity var(--t) var(--ease);
+  transition: opacity var(--t) var(--ease);
 }
 .bun:hover { background: var(--bg-hover); }
 .bun.on { background: var(--bg-sel); }
-.focused .bun.cur { box-shadow: inset 0 0 0 2px var(--focus); }
+.focused .bun.cur { box-shadow: inset 0 0 0 1.5px var(--focus); }
 .bun.done { opacity: 0.5; }
 .bun.done .name { text-decoration: line-through; text-decoration-thickness: 1px; }
 

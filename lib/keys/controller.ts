@@ -11,7 +11,7 @@
  * The panel handles its own keys inside its shadow root.
  */
 import { SEL, q, visibleRows } from '../gmail-dom/selectors';
-import { readerRoot } from '../gmail-dom/reader';
+import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { expandPanel, focusPanelTick, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
@@ -73,9 +73,10 @@ export function focusReader(): boolean {
   return document.activeElement === s;
 }
 
+/** Read live from the page: the readerOpen/splitView signals can lag a frame behind Gmail. */
 function currentZone(): 'list' | 'reader' {
-  if (!readerOpen.value) return 'list';
-  if (!splitView.value) return 'reader';
+  if (!emailOpen()) return 'list';
+  if (!splitPane() || !visibleRows().length) return 'reader';
   return focusInReader() ? 'reader' : 'list';
 }
 
@@ -83,7 +84,7 @@ function afterOpen() {
   // Gmail opens the email a moment later; then move focus into it.
   let tries = 0;
   const tick = () => {
-    if (readerOpen.value && focusReader()) return;
+    if (emailOpen() && focusReader()) return;
     if (++tries < 20) setTimeout(tick, 100);
   };
   setTimeout(tick, 120);
@@ -146,6 +147,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
           // Gmail opens on Enter itself; we only follow focus into the email.
           afterOpen();
           return;
+        case 'Escape':
+          // Split view with an email open and focus on the list: close it.
+          if (!emailOpen()) return;
+          e.preventDefault();
+          closeEmail();
+          return;
         case 'ArrowLeft':
           e.preventDefault();
           expandPanel();
@@ -181,8 +188,9 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (isTypingTarget(e)) return;
     if (e.composedPath().some((n) => n instanceof HTMLElement && (n.dataset.gbHost !== undefined || n.getAttribute('role') === 'navigation'))) return;
-    const z = currentZone();
-    if (z === 'reader') {
+    // An open email always closes first, wherever focus is (list or pane).
+    // Only with no email open does ← go on to the panel.
+    if (emailOpen()) {
       seen.add(e);
       e.preventDefault();
       e.stopPropagation();

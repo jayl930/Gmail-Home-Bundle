@@ -9,8 +9,25 @@ import { activeKey, bundles, focusPanelTick, inboxRows, inboxSeenAt, prefs, rail
 const MIN_W = 208;
 const MAX_W = 440;
 
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Go to a bundle. Gmail can finish an earlier navigation after a later one
+ * and put its hash back, so check once it settles and go again if needed.
+ */
 function open(b: Bundle) {
-  go(searchHash(b.query));
+  const hash = searchHash(b.query);
+  go(hash);
+  clearTimeout(settleTimer);
+  let tries = 0;
+  const check = () => {
+    // Done, or the user went somewhere that is not a bundle: leave it.
+    if (activeKey.peek() === b.key || activeKey.peek() === null) return;
+    if (++tries > 3) return;
+    go(hash);
+    settleTimer = setTimeout(check, 700);
+  };
+  settleTimer = setTimeout(check, 700);
 }
 
 export function Panel() {
@@ -73,7 +90,7 @@ export function Panel() {
     navTimer.current = setTimeout(() => {
       holdUntil.current = Date.now() + 2500;
       open(b);
-    }, 160);
+    }, 200);
   };
 
   const enter = () => {
@@ -195,7 +212,7 @@ export function Panel() {
               <BundleRow
                 b={b}
                 rail={rail}
-                active={activeKey.value === b.key}
+                active={focused ? cursor.value === b.key : activeKey.value === b.key}
                 cursor={cursor.value === b.key && focused}
                 onClick={() => {
                   cursor.value = b.key;
