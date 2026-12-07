@@ -13,7 +13,7 @@ export interface ThreadRow {
 }
 
 /** Labels Gmail shows as chips but that are not user labels. */
-const SYSTEM_CHIPS = new Set(['Inbox', 'Important', 'Starred', 'Sent', 'Drafts', 'Spam', 'Trash']);
+export const SYSTEM_CHIPS = new Set(['Inbox', 'Important', 'Starred', 'Sent', 'Drafts', 'Spam', 'Trash']);
 
 export function labelName(chip: Element): string {
   const t = (chip.getAttribute('title') || chip.textContent || '').trim();

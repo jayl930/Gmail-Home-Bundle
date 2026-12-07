@@ -6,6 +6,7 @@ import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
 import { refreshBundles, scanInbox } from '../../lib/keys/inboxScan';
+import { clearLabelLog, download, labelLog, labelLogCsv, labelLogJson } from '../../lib/labelLog';
 import { dbg } from '../../lib/debug';
 import { activeKey, bundles, inboxRows, inboxTotal, inboxUnread, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
 
@@ -300,6 +301,7 @@ export function Panel() {
       </div>
 
       {!rail && <Coverage />}
+      {!rail && <LabelLogBar />}
       {!rail && (
         <footer class="hint" aria-hidden="true">
           <span><kbd>←</kbd>panel</span>
@@ -440,5 +442,82 @@ function RefreshButton() {
       </svg>
       {behind > 0 && <i class="newdot" />}
     </button>
+  );
+}
+
+/*
+ * The label corrections log: a count, and a sheet with the recent changes
+ * and ways to take them out (CSV for a sheet, JSON for an AI).
+ */
+function LabelLogBar() {
+  const log = labelLog.value;
+  const [open, setOpen] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [copied, setCopied] = useState(false);
+  if (!log.length) return null;
+  const stamp = new Date().toISOString().slice(0, 10);
+  return (
+    <div class="logbar">
+      <button class="logtoggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+          <path d="M4 5h12M4 10h8M4 15h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        {log.length} label {log.length === 1 ? 'change' : 'changes'} logged
+        <span class="chev" aria-hidden="true">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div class="logsheet">
+          <ul>
+            {log.slice(0, 30).map((e) => (
+              <li key={e.thread + e.at} title={`${e.from}\n${e.subject}`}>
+                <div class="lsub">{e.subject || '(no subject)'}</div>
+                <div class="lchg">
+                  {e.removed.map((l) => (
+                    <s key={'r' + l}>{l.split('/').pop()}</s>
+                  ))}
+                  {e.before.length === 0 && <s>No label</s>}
+                  {(e.removed.length > 0 || e.before.length === 0) && <span class="arrow">→</span>}
+                  {e.after.length === 0 && <b>No label</b>}
+                  {e.added.map((l) => (
+                    <b key={'a' + l}>{l.split('/').pop()}</b>
+                  ))}
+                  <time>{new Date(e.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div class="logactions">
+            <button class="pillbtn small" onClick={() => download(`label-changes-${stamp}.csv`, labelLogCsv(), 'text/csv')}>CSV</button>
+            <button class="pillbtn small" onClick={() => download(`label-changes-${stamp}.json`, labelLogJson(), 'application/json')}>JSON</button>
+            <button
+              class="pillbtn small"
+              onClick={() => {
+                void navigator.clipboard.writeText(labelLogJson()).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                });
+              }}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+            <button
+              class={`pillbtn small danger ${sure ? 'sure' : ''}`}
+              onClick={() => {
+                if (!sure) {
+                  setSure(true);
+                  setTimeout(() => setSure(false), 3000);
+                  return;
+                }
+                clearLabelLog();
+                setSure(false);
+                setOpen(false);
+              }}
+            >
+              {sure ? 'Clear all?' : 'Clear'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

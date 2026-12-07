@@ -6,8 +6,9 @@ import { dbg } from '../debug';
  */
 import { batch } from '@preact/signals';
 import { visibleRows } from './selectors';
-import { emailOpen, syncEmptyPane } from './reader';
-import { readVisibleRows } from './rows';
+import { emailOpen, readerRoot, syncEmptyPane } from './reader';
+import { readVisibleRows, SYSTEM_CHIPS } from './rows';
+import { sawLabels } from '../labelLog';
 import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
 import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
 import { NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
@@ -104,6 +105,7 @@ function read() {
   syncEmptyPane(prefs.peek().hideEmptyPane);
   const open = emailOpen();
   trackOpenEmail();
+  watchLabelChips();
   const u = readInboxUnread();
   if (u !== inboxUnread.peek()) inboxUnread.value = u;
   const rowsVisible = visibleRows().length > 0;
@@ -402,6 +404,41 @@ function catchUpNoLabel() {
   if (keep.length !== inboxRows.peek().length) {
     dbg('no label: caught up', inboxRows.peek().length - keep.length);
     inboxRows.value = keep;
+  }
+}
+
+/*
+ * Label changes, for the corrections log. Only where Gmail shows every
+ * label chip: the inbox and searches (bundles are searches). A label's own
+ * page (#label/X) leaves out X's chip, so it is skipped.
+ */
+function watchLabelChips() {
+  const l = listHash();
+  if (isInboxView() || l.startsWith('#search/')) {
+    for (const r of readVisibleRows()) {
+      if (!r.id) continue;
+      const fromEl = r.el.querySelector('[email]');
+      sawLabels({
+        id: r.id,
+        labels: r.labels,
+        subject: r.subject,
+        from: fromEl ? `${fromEl.getAttribute('name') ?? ''} <${fromEl.getAttribute('email')}>`.trim() : r.senders.join(', '),
+        legacyId: r.el.querySelector('[data-legacy-thread-id]')?.getAttribute('data-legacy-thread-id') ?? null,
+      });
+    }
+  }
+  const h = document.querySelector<HTMLElement>('h2.hP[data-thread-perm-id]');
+  if (h) {
+    const chips = [...(h.parentElement?.querySelectorAll('.hN[data-name]') ?? [])].map((c) => c.getAttribute('data-name')!).filter((n) => n && !SYSTEM_CHIPS.has(n));
+    const root = readerRoot();
+    const fromEl = root?.querySelector('.gD[email]');
+    sawLabels({
+      id: '#' + h.getAttribute('data-thread-perm-id'),
+      labels: chips,
+      subject: h.textContent?.trim() ?? '',
+      from: fromEl ? `${fromEl.getAttribute('name') ?? ''} <${fromEl.getAttribute('email')}>`.trim() : '',
+      legacyId: h.getAttribute('data-legacy-thread-id'),
+    });
   }
 }
 

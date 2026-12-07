@@ -2,7 +2,7 @@
   "name": "gmail-home-bundle",
   "description": "Label bundles beside Gmail's own list, driven by arrow keys.",
   "private": true,
-  "version": "0.2.18",
+  "version": "0.2.19",
   "type": "module",
   "scripts": {
     "dev": "wxt",

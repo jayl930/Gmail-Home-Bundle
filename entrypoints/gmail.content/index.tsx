@@ -8,6 +8,7 @@ import { installPageStyle } from '../../lib/gmail-dom/reader';
 import { watchGmail } from '../../lib/gmail-dom/watch';
 import { installKeyLayer } from '../../lib/keys/controller';
 import { accountKey, loadAndPersist } from '../../lib/persist';
+import { persistLabelLog } from '../../lib/labelLog';
 import { dark, prefs, railMode, togglePanel } from '../../lib/state';
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
@@ -25,6 +26,7 @@ export default defineContentScript({
     await waitFor(() => document.querySelector('div[role="main"]'), 60000);
     await waitFor(() => (/@/.test(document.title) ? true : null), 5000);
     await loadAndPersist(accountKey());
+    await persistLabelLog(accountKey());
 
     /* ---------- bundles panel ---------- */
     // A plain wrapper in Gmail's layout row; the shadow host fills it.

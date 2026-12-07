@@ -76,3 +76,7 @@ All other Gmail keys (`x`, `#`, `s`, `l`, `v`, `Shift+I`…) work as usual in th
 the built extension in headless Chrome against it (needs `playwright`). It
 proves mounting, layout, grouping and the arrow-key flow, not Gmail itself;
 the in-page probe covers real Gmail.
+
+## Label corrections log
+
+When you change a conversation's labels in Gmail (label menu, Move to, the chips on an open email), the panel records it: date, sender, subject, labels before and after, what was added and removed, and a link to the mail. Changes to one conversation within 5 minutes merge into one entry; one that is undone is dropped. The extension's own label fixes are not logged. `seen` is `live` when the change happened on screen, `later` when it was found changed since the last visit (phone, filter, another tab). Open it from the panel ("N label changes logged") and download CSV or JSON, or copy JSON. Stored on this computer, per Gmail account.
