@@ -8,7 +8,7 @@
  *   the toolbar block (.G-atb, fixed at 100px for the chips) shrinks to fit,
  *   the label chips of the open bundle and of Inbox hide on every row, and attachment
  *   chips (.brd) turn into a small clip after the subject.
- * - Right split: Gmail's pane divider (.Nt) becomes a faded line.
+ * - Right split: Gmail's pane divider (.Nt) becomes a straight 1px light line.
  *
  * Verified on Jay's Gmail 2026-12-07: list card = `.bkK > .nH` (white, 16px
  * radius, 16px bottom margin); search chips = `.G6` inside `.G-atb`;
@@ -23,8 +23,6 @@ export const IN_BUNDLE = 'gb-in-bundle';
 const CLIP =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7'/%3E%3C/svg%3E\")";
 
-const FADE = (c: string) => `linear-gradient(to bottom, transparent, ${c} 18%, ${c} 82%, transparent)`;
-
 export function installSkin() {
   if (document.getElementById(STYLE_ID)) return;
   const st = document.createElement('style');
@@ -32,14 +30,14 @@ export function installSkin() {
   st.textContent = `
 body.${SKIN} .bkK > .nH { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
 body.${IN_BUNDLE} div[role="main"] .G-atb .G6 { display: none !important; }
-body.${IN_BUNDLE} div[role="main"] .G-atb { height: auto !important; padding: 4px 0 8px !important; }
+body.${IN_BUNDLE} div[role="main"] .G-atb { height: auto !important; padding-top: 4px !important; padding-bottom: 8px !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA div.ar.as:has(> .at[title="Inbox"]) { display: none !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA .brd { display: none !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA:has(.brd) .bog::after {
   content: ""; display: inline-block; width: 13px; height: 13px; margin-left: 6px; vertical-align: -2px;
   background: currentColor; opacity: 0.55; -webkit-mask: ${CLIP} center / contain no-repeat; mask: ${CLIP} center / contain no-repeat;
 }
-body.${SKIN} div[role="main"] .Nr > .Nt { background: ${FADE('rgba(128,134,139,0.3)')} center / 1px 100% no-repeat !important; border: 0 !important; box-shadow: none !important; }
+body.${SKIN} div[role="main"] .Nr > .Nt { background: linear-gradient(#e3e6ea, #e3e6ea) center / 1px 100% no-repeat !important; border: 0 !important; box-shadow: none !important; }
 `;
   document.head.append(st);
 }

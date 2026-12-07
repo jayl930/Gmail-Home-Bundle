@@ -15,7 +15,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /*
  * The panel shares Gmail's white list card: same surface, no border, only a
- * faded line on its right edge (design picks 2026-12-07).
+ * straight light line on its right edge (Jay, 2026-12-07).
  */
 .panel {
   position: relative;
@@ -28,8 +28,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   -webkit-font-smoothing: antialiased;
 }
 .panel::after {
-  content: ""; position: absolute; top: 20px; bottom: 20px; right: 0; width: 1px;
-  background: linear-gradient(to bottom, transparent, var(--line) 18%, var(--line) 82%, transparent);
+  content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 1px;
+  background: var(--line);
   pointer-events: none;
 }
 
