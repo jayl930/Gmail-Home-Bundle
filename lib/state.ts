@@ -14,6 +14,8 @@ export interface UiPrefs {
   autoAdvance: boolean;
   /** With right split, hide the reading pane while no email is open. */
   hideEmptyPane: boolean;
+  /** Mark an email read as soon as it opens in the split pane (Gmail waits ~3s). */
+  markReadOnOpen?: boolean;
 }
 
 export const DEFAULT_PREFS: UiPrefs = { width: 264, collapsed: false, autoCollapse: true, autoAdvance: true, hideEmptyPane: true };
