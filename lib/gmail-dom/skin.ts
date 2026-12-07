@@ -28,22 +28,27 @@ const CLIP =
  * B = soft rows (no borders, rounded inset pill cursor), C = Gmail's rows without the blue bar.
  */
 export type RowStyle = 'A' | 'B' | 'C';
-export const ROW_STYLE: RowStyle = 'A';
+export const ROW_STYLE: RowStyle = 'B'; // Jay's pick, 2026-12-07
 const M = `body.${IN_BUNDLE} div[role="main"]`;
 const ROWS: Record<RowStyle, string> = {
   A: '',
+  // Gmail's rows are flex boxes (tr display:flex, cells 20px tall), so the pill goes on the row
+  // itself: full 40px height, both ends rounded, inset 8px from the card (round 4 canvas, B).
   B: `
 ${M} .G-atb { padding-left: 24px !important; padding-right: 24px !important; }
 ${M} table.F.cf.zt { margin: 0 8px; width: calc(100% - 16px) !important; }
-${M} tr.zA { background: transparent !important; box-shadow: none !important; }
+${M} tr.zA { background: transparent !important; box-shadow: none !important; border-radius: 12px; transition: background-color 100ms; }
 ${M} tr.zA > td { background: transparent !important; box-shadow: none !important; border: 0 !important; }
 ${M} tr.zA td.PF > *, ${M} tr.zA td.PF::before { visibility: hidden !important; }
-${M} tr.zA:hover > td:not(.PF) { background: #f2f2f2 !important; }
-${M} tr.zA.btb > td:not(.PF) { background: #eaf1fb !important; }
-${M} tr.zA.x7 > td:not(.PF) { background: #d3e3fd !important; }
-${M} tr.zA > td.oZ-x3 { border-radius: 12px 0 0 12px; }
-${M} tr.zA > td.xW { border-radius: 0 12px 12px 0; }
-${M} tr.zA .y2 { color: #5f6368 !important; }
+${M} tr.zA:hover { background: #f3f4f6 !important; }
+${M} tr.zA.btb { background: #eef2f7 !important; }
+${M} tr.zA.x7 { background: #d3e3fd !important; }
+${M} tr.zA td.yX { position: relative; padding-left: 14px !important; }
+${M} tr.zE td.yX::before {
+  content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px;
+  border-radius: 50%; background: currentColor;
+}
+${M} tr.zA .y2 { color: #80868b !important; }
 `,
   C: `
 ${M} tr.zA.btb { box-shadow: none !important; }
