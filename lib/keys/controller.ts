@@ -115,6 +115,11 @@ function scrollReader(s: HTMLElement, step: number, repeat: boolean) {
   s.scrollTo({ top, behavior: repeat ? 'auto' : 'smooth' });
 }
 
+/** Any row ticked in Gmail's list (then e is Gmail's own: archive the selection). */
+function anyRowChecked(): boolean {
+  return visibleRows().some((r) => r.querySelector('[role="checkbox"][aria-checked="true"]'));
+}
+
 /** A Gmail menu, popup or dialog is showing: Esc belongs to it. */
 function popupOpen(): boolean {
   return [...document.querySelectorAll<HTMLElement>('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')].some(
@@ -217,7 +222,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
    * - In an open email: ↑ ↓ scroll it, Esc closes it.
    * Never in fields, menus or dialogs, and never in Gmail's sidebar.
    */
-  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape']);
+  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e']);
   const onCapture = (e: KeyboardEvent) => {
     if (!CAPTURED.has(e.key) || !e.isTrusted || keyLayerPaused.value) return;
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
@@ -230,6 +235,19 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       log(e, 'claimed before Gmail: ' + what);
     };
     const open = emailOpen();
+
+    if (e.key === 'e') {
+      // Gmail's e in the list needs a selected row ("No conversations
+      // selected"). With none selected, archive the row under the cursor:
+      // select it (x), then e. Gmail removes it and keeps the cursor here.
+      const t = e.composedPath()[0];
+      const row = t instanceof Element ? t.closest('tr.zA') : null;
+      if (open || !row || anyRowChecked()) return;
+      claim('archive cursor row');
+      sendPageKey('x', 'KeyX', 88, false, 'active');
+      sendPageKey('e', 'KeyE', 69, false, 'active');
+      return;
+    }
 
     if (e.key === 'ArrowLeft') {
       // An open email always closes first, wherever focus is (list or pane).
