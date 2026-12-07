@@ -43,6 +43,10 @@ ${M} tr.zA td.PF > *, ${M} tr.zA td.PF::before { visibility: hidden !important; 
 ${M} tr.zA:hover { background: #f3f4f6 !important; }
 ${M} tr.zA.btb { background: #eef2f7 !important; }
 ${M} tr.zA.x7 { background: #d3e3fd !important; }
+/* Ticked rows next to each other join into one block; the cursor inside it is a shade deeper. */
+${M} tr.zA.x7 + tr.zA.x7 { border-top-left-radius: 0; border-top-right-radius: 0; }
+${M} tr.zA.x7:has(+ tr.zA.x7) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+${M} tr.zA.x7.btb { background: #c3d7fb !important; }
 ${M} tr.zA td.yX { position: relative; padding-left: 14px !important; }
 ${M} tr.zE td.yX::before {
   content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px;
