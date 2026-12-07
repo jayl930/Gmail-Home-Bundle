@@ -11,7 +11,7 @@ import { watchGmail } from '../../lib/gmail-dom/watch';
 import { installKeyLayer } from '../../lib/keys/controller';
 import { accountKey, loadAndPersist } from '../../lib/persist';
 import { persistLabelLog } from '../../lib/labelLog';
-import { activeKey, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel } from '../../lib/state';
+import { activeKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel } from '../../lib/state';
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
 import '../../ui/header/header.css';
@@ -68,9 +68,17 @@ export default defineContentScript({
     };
 
     let lastW = -1;
+    let lastAuto = autoRail.peek();
     const layout = () => {
       const w = railMode.value ? RAIL_W : prefs.value.width;
+      const auto = autoRail.value;
       const s = host.style;
+      // Opening or closing an email moves the panel in one step: animating it
+      // made Gmail re-wrap the open email on every frame, which read as lag.
+      // Only a manual collapse or resize animates.
+      const instant = auto !== lastAuto;
+      lastAuto = auto;
+      s.setProperty('transition', instant ? 'none' : 'flex-basis 160ms cubic-bezier(.2,0,0,1), width 160ms cubic-bezier(.2,0,0,1)');
       if (w !== lastW) {
         if (lastW !== -1) nudgeGmailLayout();
         lastW = w;
@@ -78,7 +86,6 @@ export default defineContentScript({
       s.setProperty('flex', `0 0 ${w}px`);
       s.setProperty('width', `${w}px`);
       s.setProperty('overflow', 'hidden');
-      s.setProperty('transition', 'flex-basis 160ms cubic-bezier(.2,0,0,1), width 160ms cubic-bezier(.2,0,0,1)');
       if (overlay) {
         const main = document.querySelector('div[role="main"]');
         const r = main?.getBoundingClientRect();

@@ -6,7 +6,8 @@ import { dbg } from '../debug';
  */
 import { batch } from '@preact/signals';
 import { visibleRows } from './selectors';
-import { emailOpen, readerRoot, syncEmptyPane } from './reader';
+import { emailOpen, holdReader, readerRoot, splitPane, syncEmptyPane, watchPicks } from './reader';
+import { markReadOnOpen } from './markRead';
 import { readVisibleRows, SYSTEM_CHIPS } from './rows';
 import { sawLabels } from '../labelLog';
 import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
@@ -102,9 +103,10 @@ function viewIsStale(): boolean {
 }
 
 function read() {
-  syncEmptyPane(prefs.peek().hideEmptyPane);
-  const open = emailOpen();
+  const { open, held } = holdReader(emailOpen(), readerOpen.peek(), () => rescan());
+  syncEmptyPane(prefs.peek().hideEmptyPane, held);
   trackOpenEmail();
+  markReadOnOpen(prefs.peek().markReadOnOpen !== false);
   watchLabelChips();
   const u = readInboxUnread();
   if (u !== inboxUnread.peek()) inboxUnread.value = u;
@@ -115,7 +117,8 @@ function read() {
   batch(() => {
     if (!open && readerOpen.peek()) railOverride.value = false;
     readerOpen.value = open;
-    splitView.value = open && rowsVisible;
+    // Gmail re-renders the list now and then (marking a row read): keep split as long as a pane is up.
+    splitView.value = open && (rowsVisible || (splitView.peek() && !!splitPane()));
     if (activeKey.peek() !== key) dbg('activeKey', activeKey.peek(), '→', key, location.hash);
     activeKey.value = key;
     if (stale) return; // still the previous list: wait for Gmail
@@ -542,10 +545,12 @@ export function watchGmail(onChange?: () => void): () => void {
   };
   attach();
   schedule();
+  const stopPicks = watchPicks();
   window.addEventListener('hashchange', onHash);
   const poll = setInterval(attach, 2000);
   return () => {
     mo.disconnect();
+    stopPicks();
     clearInterval(poll);
     window.removeEventListener('hashchange', onHash);
   };
