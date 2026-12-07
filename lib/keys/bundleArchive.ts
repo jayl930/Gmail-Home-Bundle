@@ -130,7 +130,14 @@ export interface ArchiveResult {
   next: Bundle | null;
 }
 
-export async function archiveBundle(b: Bundle): Promise<ArchiveResult | null> {
+export type ClearAction = 'archive' | 'delete';
+
+/** Archive every conversation in the bundle (Gmail's e). */
+export const archiveBundle = (b: Bundle) => clearBundle(b, 'archive');
+/** Move every conversation in the bundle to Trash (Gmail's #). Undo works the same. */
+export const deleteBundle = (b: Bundle) => clearBundle(b, 'delete');
+
+async function clearBundle(b: Bundle, how: ClearAction): Promise<ArchiveResult | null> {
   if (busy || b.kind === 'home') return null;
   busy = true;
   try {
@@ -163,14 +170,15 @@ export async function archiveBundle(b: Bundle): Promise<ArchiveResult | null> {
       return null;
     }
     const ids = readVisibleRows().map((r) => r.id).filter((x): x is string => !!x);
-    sendPageKey('e', 'KeyE', 69);
-    showNote(`${b.name} archived`);
+    if (how === 'delete') sendPageKey('#', 'Digit3', 51, true);
+    else sendPageKey('e', 'KeyE', 69);
+    showNote(`${b.name} ${how === 'delete' ? 'moved to Trash' : 'archived'}`);
     // One page is the whole bundle: don't wait for Gmail's round trip to
     // empty the list (most of a second); start loading the next bundle as
     // soon as Gmail has taken the key. With more pages, wait and see.
     const whole = n < 50;
     await until(() => visibleRows().length < n, whole ? 250 : 4000);
-    dbg('archive bundle', b.key, n);
+    dbg(how, 'bundle', b.key, n);
 
     const left = whole ? 0 : visibleRows().length;
     if (whole) markArchived(b.key, ids);

@@ -14,7 +14,7 @@ import { SEL, q, visibleRows } from '../gmail-dom/selectors';
 import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
-import { archiveBundle } from './bundleArchive';
+import { archiveBundle, deleteBundle } from './bundleArchive';
 import { restoreDropped } from '../gmail-dom/watch';
 import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
@@ -224,11 +224,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
    * - In an open email: ↑ ↓ scroll it, Esc closes it.
    * Never in fields, menus or dialogs, and never in Gmail's sidebar.
    */
-  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e', 'E']);
+  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e', 'E', 'd', 'D', '#']);
   const onCapture = (e: KeyboardEvent) => {
     if (!CAPTURED.has(e.key) || !e.isTrusted || keyLayerPaused.value) return;
-    if ((e.key === 'E' || e.key === 'e') && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      // Shift+E in a bundle's list: archive the whole bundle.
+    const bundleKey = /^[eEdD]$/.test(e.key) && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (bundleKey) {
+      // Shift+E in a bundle's list: archive the whole bundle. Shift+D: move it to Trash.
       if (isTypingTarget(e)) return;
       const t = e.composedPath()[0];
       const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]'));
@@ -242,8 +243,21 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       seen.add(e);
       e.preventDefault();
       e.stopPropagation();
-      log(e, 'claimed before Gmail: archive bundle');
-      void archiveBundle(b);
+      log(e, 'claimed before Gmail: clear bundle');
+      void (e.key.toLowerCase() === 'd' ? deleteBundle(b) : archiveBundle(b));
+      return;
+    }
+    if (e.key === '#' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e)) {
+      // Like e: with no row ticked, delete the row under the cursor.
+      const t = e.composedPath()[0];
+      const row = t instanceof Element ? t.closest('tr.zA') : null;
+      if (emailOpen() || !row || anyRowChecked()) return;
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      log(e, 'claimed before Gmail: delete cursor row');
+      sendPageKey('x', 'KeyX', 88, false, 'active');
+      sendPageKey('#', 'Digit3', 51, true, 'active');
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;

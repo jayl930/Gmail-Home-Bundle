@@ -48,6 +48,8 @@ npm test         # unit tests
 | List | ← | Go to the bundles panel |
 | List | e | Archive the email under the cursor (Gmail alone needs `x` first) |
 | List or panel | Shift+E | Archive the whole bundle (one page, up to 50): its rows slide out, the bundle folds out of the panel, and the next bundle with mail rises in. Gmail's Undo / `z` brings it back |
+| List or panel | Shift+D | Same, but moves the bundle's mail to Trash (for newsletters and ads). Undo / `z` brings it back |
+| List | `#` | Delete the conversation under the cursor (no need to tick it first) |
 | Open email | ↑ ↓ | Scroll |
 | Open email | ← / Esc | Close it, back to where you were |
 | Panel | ↑ ↓ Home End | Move (the list follows) |
@@ -61,7 +63,7 @@ All other Gmail keys (`x`, `#`, `s`, `l`, `v`, `Shift+I`…) work as usual in th
 
 - Listen after Gmail (window, bubble phase). Claim a key in the capture phase
   only where Gmail would misuse it (← → ↑ ↓ Esc on the list and open email,
-  e and Shift+E in the list), never in fields, menus or dialogs.
+  e, #, Shift+E and Shift+D in the list), never in fields, menus or dialogs.
 - Never act inside text fields, compose, search, menus or dialogs.
 - Never reorder or hide Gmail's rows.
 

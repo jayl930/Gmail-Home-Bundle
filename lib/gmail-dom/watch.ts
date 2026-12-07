@@ -219,7 +219,10 @@ export function markArchived(key: string, ids: string[]) {
   const goneSet = new Set(ids);
   for (const id of ids) seenInView.delete(id);
   const rows = inboxRows.peek();
-  lastDropped = { rows: rows.filter((r) => r.id && goneSet.has(r.id)), at: Date.now() };
+  // Gmail may already have emptied the list and dropGone recorded them: keep those too.
+  const earlier = lastDropped && Date.now() - lastDropped.at < 5000 ? lastDropped.rows.filter((r) => r.id && goneSet.has(r.id)) : [];
+  const now = rows.filter((r) => r.id && goneSet.has(r.id) && !earlier.some((x) => x.id === r.id));
+  lastDropped = { rows: [...earlier, ...now], at: Date.now() };
   lastBundle = key;
   inboxRows.value = rows.filter((r) => !r.id || !goneSet.has(r.id));
   liveCounts.value = { ...liveCounts.peek(), [key]: { total: 0, unread: 0 } };
