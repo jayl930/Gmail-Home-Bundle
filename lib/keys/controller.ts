@@ -179,41 +179,54 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     }
   };
   /*
-   * The one exception to "after Gmail": ←. Gmail uses ← to move focus to its
-   * own sidebar, so we must see it first. In the list it goes to our panel; in
-   * an open email it closes the email (Gmail's u). Never in fields or menus.
+   * The exception to "after Gmail": ← and →. Gmail treats its list as a grid
+   * (← and → move between cells, and ← from the first cell jumps to its
+   * sidebar), so we must see them first. ← closes an open email, else goes
+   * to our panel; → in the list opens the email. Never in fields or menus.
    */
-  const onLeftCapture = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowLeft' || !e.isTrusted || keyLayerPaused.value) return;
+  const onArrowCapture = (e: KeyboardEvent) => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !e.isTrusted || keyLayerPaused.value) return;
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (isTypingTarget(e)) return;
     if (e.composedPath().some((n) => n instanceof HTMLElement && (n.dataset.gbHost !== undefined || n.getAttribute('role') === 'navigation'))) return;
-    // An open email always closes first, wherever focus is (list or pane).
-    // Only with no email open does ← go on to the panel.
-    if (emailOpen()) {
+    const claim = (what: string) => {
       seen.add(e);
       e.preventDefault();
       e.stopPropagation();
-      log(e, 'claimed before Gmail: close email');
-      closeEmail();
+      log(e, 'claimed before Gmail: ' + what);
+    };
+
+    if (e.key === 'ArrowLeft') {
+      // An open email always closes first, wherever focus is (list or pane).
+      // Only with no email open does ← go on to the panel.
+      if (emailOpen()) {
+        claim('close email');
+        closeEmail();
+        return;
+      }
+      if (!visibleRows().length) return;
+      claim('focus panel');
+      expandPanel();
+      focusPanelTick.value++;
       return;
     }
-    if (!visibleRows().length) return;
-    seen.add(e);
-    e.preventDefault();
-    e.stopPropagation();
-    log(e, 'claimed before Gmail: focus panel');
-    expandPanel();
-    focusPanelTick.value++;
+
+    // →: Gmail treats its list as a grid and moves between cells; we open the
+    // email under Gmail's cursor instead. Only from the list, never inside an email.
+    if (!visibleRows().length || currentZone() !== 'list') return;
+    if (emailOpen() && focusInReader()) return;
+    claim('open email');
+    sendPageKey('o', 'KeyO', 79, false, 'active');
+    afterOpen();
   };
-  window.addEventListener('keydown', onLeftCapture, true);
+  window.addEventListener('keydown', onArrowCapture, true);
 
   // Bubble phase only, so Gmail's own handlers run first. Document as well as
   // window, in case Gmail stops propagation at the document.
   document.addEventListener('keydown', onKey, false);
   window.addEventListener('keydown', onKey, false);
   return () => {
-    window.removeEventListener('keydown', onLeftCapture, true);
+    window.removeEventListener('keydown', onArrowCapture, true);
     document.removeEventListener('keydown', onKey, false);
     window.removeEventListener('keydown', onKey, false);
   };
