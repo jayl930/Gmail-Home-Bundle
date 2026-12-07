@@ -42,15 +42,16 @@ body.${IN_BUNDLE} div[role="main"] tr.zA:has(.brd) .bog::after {
 body.${IN_BUNDLE} div[role="main"] table.F.cf.zt { margin: 0 8px; width: calc(100% - 16px) !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA { background: transparent !important; box-shadow: none !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA > td { background: transparent; box-shadow: none !important; border: 0 !important; transition: background 120ms; }
-body.${IN_BUNDLE} div[role="main"] tr.zA:hover > td { background: #f1f3f4 !important; }
-body.${IN_BUNDLE} div[role="main"] tr.zA.btb > td { background: #eef2f7 !important; }
+body.${IN_BUNDLE} div[role="main"] tr.zA:hover > td { background: #f4f5f7 !important; }
+body.${IN_BUNDLE} div[role="main"] tr.zA.btb > td { background: #e9eef6 !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA.x7 > td { background: #e8f0fe !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA > td:first-child { border-radius: 10px 0 0 10px; }
 body.${IN_BUNDLE} div[role="main"] tr.zA > td:last-child { border-radius: 0 10px 10px 0; }
 body.${IN_BUNDLE} div[role="main"] tr.zA td.PF > * { visibility: hidden; }
-body.${IN_BUNDLE} div[role="main"] tr.zE td.yX { position: relative; }
+body.${IN_BUNDLE} div[role="main"] tr.zA td.PF::before { display: none !important; }
+body.${IN_BUNDLE} div[role="main"] tr.zA td.yX { position: relative; padding-left: 14px !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zE td.yX::before {
-  content: ""; position: absolute; left: -11px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px;
+  content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px;
   border-radius: 50%; background: currentColor;
 }
 body.${IN_BUNDLE} div[role="main"] tr.zA .y2 { color: #80868b !important; }
