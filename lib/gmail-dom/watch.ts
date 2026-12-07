@@ -10,7 +10,7 @@ import { emailOpen, syncEmptyPane } from './reader';
 import { readVisibleRows } from './rows';
 import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
 import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
-import { NO_LABEL_KEY, type RowData } from '../bundles/group';
+import { NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
 
 const THREAD_ID = /^[A-Za-z0-9]{16,}$/;
 
@@ -181,15 +181,37 @@ function includeMissed(key: string) {
   const missed = inboxRows
     .peek()
     .filter((r) => r.id && r.subject && r.labels.includes(label) && !found.has(r.id) && !seenInView.has(r.id) && !have.some((t) => t.id === r.id));
-  if (!missed.length) return;
-  const tag = label + '|' + missed.map((r) => r.id).join(',');
+  // Conversations added by subject before labels were filled in: fix those too.
+  if (!missed.length && !(onMissed && have.length)) return;
+  const tag = label + '|' + [...have.map((t) => t.id), ...missed.map((r) => r.id)].join(',');
   if (includeTried.has(tag)) return;
   includeTried.add(tag);
   dbg('bundle search missed', label, missed.map((r) => r.subject));
   const next = [...have, ...missed.map((r) => ({ id: r.id!, subject: r.subject! }))];
+  const reopen = () => {
+    const b = bundles.peek().find((x) => x.key === key);
+    if (b) go(searchHash(b.query));
+  };
+  if (onMissed) {
+    // Fill the label in on those conversations, so plain label:X finds them.
+    void onMissed(label, next).then((ok) => {
+      const cur = settings.peek();
+      if (ok) {
+        const { [label]: _done, ...rest } = cur.include ?? {};
+        settings.value = { ...cur, include: rest };
+      } else settings.value = { ...cur, include: { ...cur.include, [label]: next } };
+      reopen();
+    });
+    return;
+  }
   settings.value = { ...s, include: { ...s.include, [label]: next } };
-  const b = bundles.peek().find((x) => x.key === key);
-  if (b) go(searchHash(b.query));
+  reopen();
+}
+
+let onMissed: ((label: string, threads: IncludedThread[]) => Promise<boolean>) | null = null;
+/** How to fix conversations a label search missed (the key layer fills the label in). */
+export function setOnMissed(fn: typeof onMissed) {
+  onMissed = fn;
 }
 
 /*

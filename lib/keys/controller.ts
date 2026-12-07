@@ -15,6 +15,8 @@ import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
 import { archiveBundle, deleteBundle } from './bundleArchive';
+import { fillLabel } from './relabel';
+import { setOnMissed } from '../gmail-dom/watch';
 import { restoreDropped } from '../gmail-dom/watch';
 import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
@@ -137,6 +139,7 @@ function describeTarget(e: Event): string {
 }
 
 export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void }): () => void {
+  setOnMissed(fillLabel);
   const seen = new WeakSet<Event>();
   const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', opts.toggleKey]);
   const log = (e: KeyboardEvent, what: string) => {
