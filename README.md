@@ -47,7 +47,7 @@ npm test         # unit tests
 | List | → / Enter | Open the email |
 | List | ← | Go to the bundles panel |
 | List | e | Archive the email under the cursor (Gmail alone needs `x` first) |
-| List or panel | Shift+E | Archive the whole bundle (one page, up to 50), then go to the next bundle with mail. Gmail's Undo / `z` brings it back |
+| List or panel | Shift+E | Archive the whole bundle (one page, up to 50): its rows slide out, the bundle folds out of the panel, and the next bundle with mail rises in. Gmail's Undo / `z` brings it back |
 | Open email | ↑ ↓ | Scroll |
 | Open email | ← / Esc | Close it, back to where you were |
 | Panel | ↑ ↓ Home End | Move (the list follows) |

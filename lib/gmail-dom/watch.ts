@@ -8,7 +8,7 @@ import { batch } from '@preact/signals';
 import { visibleRows } from './selectors';
 import { emailOpen, syncEmptyPane } from './reader';
 import { readVisibleRows } from './rows';
-import { go, searchHash, setBeforeGo } from './nav';
+import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
 import { activeKey, bundles, inboxRows, inboxSeenAt, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
 import type { RowData } from '../bundles/group';
 
@@ -39,6 +39,12 @@ export function keyForHash(h = location.hash): string | null {
   const l = normHash(listHash(h));
   for (const b of bundles.value) {
     const bh = normHash(searchHash(b.query));
+    if (l === bh || l.startsWith(bh + '/p')) return b.key;
+  }
+  // The plain label search (a bookmark, or before missed mail was added) is still that bundle.
+  for (const b of bundles.value) {
+    if (b.kind !== 'label' || !b.label) continue;
+    const bh = normHash(searchHash(bundleQuery(b.label)));
     if (l === bh || l.startsWith(bh + '/p')) return b.key;
   }
   return null;
@@ -203,6 +209,22 @@ function dropGone(rows: { id: string | null }[]) {
 }
 
 let lastDropped: { rows: RowData[]; at: number } | null = null;
+let lastBundle: string | null = null;
+
+/**
+ * We archived a whole bundle and left before Gmail emptied the list, so
+ * the list never showed them going. Drop them here (Undo still restores).
+ */
+export function markArchived(key: string, ids: string[]) {
+  const goneSet = new Set(ids);
+  for (const id of ids) seenInView.delete(id);
+  const rows = inboxRows.peek();
+  lastDropped = { rows: rows.filter((r) => r.id && goneSet.has(r.id)), at: Date.now() };
+  lastBundle = key;
+  inboxRows.value = rows.filter((r) => !r.id || !goneSet.has(r.id));
+  liveCounts.value = { ...liveCounts.peek(), [key]: { total: 0, unread: 0 } };
+  dbg('archived bundle', key, ids.length);
+}
 
 /*
  * Gmail's Undo (z, or the toast's Undo link) puts archived conversations
@@ -219,6 +241,7 @@ export function restoreDropped() {
   // The bundle we left shows its mail again.
   const lc = { ...liveCounts.peek() };
   for (const r of back) for (const l of r.labels) delete lc['label:' + l];
+  if (lastBundle) delete lc[lastBundle];
   liveCounts.value = lc;
 }
 

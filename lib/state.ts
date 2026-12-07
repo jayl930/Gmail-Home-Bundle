@@ -59,6 +59,9 @@ export const bundles = computed<Bundle[]>(() => {
   return [homeBundle(settings.value, live.home), ...list];
 });
 
+/** A bundle just archived away: the panel shows it folding out for a moment. */
+export const leaving = signal<{ bundle: Bundle; index: number; at: number } | null>(null);
+
 /** The user expanded the panel while auto-collapse wanted a rail; cleared when the email closes. */
 export const railOverride = signal(false);
 

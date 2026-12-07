@@ -6,7 +6,7 @@ import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
 import { archiveBundle } from '../../lib/keys/bundleArchive';
 import { dbg } from '../../lib/debug';
-import { activeKey, bundles, inboxRows, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
+import { activeKey, bundles, inboxRows, leaving, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
 
 const MIN_W = 208;
 const MAX_W = 440;
@@ -36,6 +36,18 @@ function open(b: Bundle) {
 export function Panel() {
   const list = bundles.value;
   const rail = railMode.value;
+  // A bundle that was just archived folds out where it stood instead of vanishing.
+  const gone = leaving.value;
+  const ghost = gone && Date.now() - gone.at < 900 && !list.some((x) => x.key === gone.bundle.key) ? gone : null;
+  const shown: { b: Bundle; ghost: boolean }[] = list.map((b) => ({ b, ghost: false }));
+  if (ghost) shown.splice(Math.min(ghost.index, shown.length), 0, { b: ghost.bundle, ghost: true });
+  useEffect(() => {
+    if (!gone) return;
+    const t = setTimeout(() => {
+      if (leaving.peek() === gone) leaving.value = null;
+    }, 900);
+    return () => clearTimeout(t);
+  }, [gone]);
   const cursor = useSignal<string | null>(activeKey.value);
   const listRef = useRef<HTMLDivElement>(null);
   const navTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -220,8 +232,11 @@ export function Panel() {
           if (zone.value === 'panel') zone.value = 'list';
         }}
       >
-        {list.map((b, i) => {
-          const prev = list[i - 1];
+        {shown.map(({ b, ghost: isGhost }, i) => {
+          if (isGhost) return <BundleRow key={`leaving-${b.key}`} b={b} rail={rail} leaving active={false} cursor={false} onClick={() => {}} onPin={() => {}} />;
+          let j = i - 1;
+          while (j >= 0 && shown[j]!.ghost) j--;
+          const prev = j >= 0 ? shown[j]!.b : undefined;
           const groupHead =
             !rail &&
             (b.kind === 'label' && b.pinned && (!prev || prev.kind === 'home')
@@ -281,10 +296,10 @@ export function Panel() {
   );
 }
 
-function BundleRow(props: { b: Bundle; rail: boolean; active: boolean; cursor: boolean; onClick: () => void; onPin: () => void }) {
+function BundleRow(props: { b: Bundle; rail: boolean; leaving?: boolean; active: boolean; cursor: boolean; onClick: () => void; onPin: () => void }) {
   const { b, rail, active, cursor } = props;
   const count = b.kind === 'home' && !b.total ? '' : b.done ? '✓' : String(b.total);
-  const cls = ['bun', b.kind, active && 'on', cursor && 'cur', b.done && 'done', b.unread > 0 && 'unread'].filter(Boolean).join(' ');
+  const cls = ['bun', b.kind, props.leaving && 'leaving', active && 'on', cursor && 'cur', b.done && 'done', b.unread > 0 && 'unread'].filter(Boolean).join(' ');
   const swatch = b.color ? { '--sw': b.color } : undefined;
   if (rail) {
     return (

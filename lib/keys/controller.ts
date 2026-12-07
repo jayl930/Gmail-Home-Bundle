@@ -233,7 +233,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       const t = e.composedPath()[0];
       const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]'));
       const b = bundles.peek().find((x) => x.key === activeKey.peek());
-      if (!inList || !b || b.kind === 'home') return;
+      if (!inList) return;
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      // Never let Gmail see a shifted e: some builds treat it as plain e.
+      if (!b || b.kind === 'home') return log(e, 'claimed: Shift+E outside a bundle, ignored');
       seen.add(e);
       e.preventDefault();
       e.stopPropagation();

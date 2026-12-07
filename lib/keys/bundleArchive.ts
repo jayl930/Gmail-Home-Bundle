@@ -8,9 +8,10 @@ import type { Bundle } from '../bundles/group';
 import { go, searchHash } from '../gmail-dom/nav';
 import { emailOpen } from '../gmail-dom/reader';
 import { visibleRows } from '../gmail-dom/selectors';
-import { listLoading } from '../gmail-dom/watch';
+import { listLoading, markArchived } from '../gmail-dom/watch';
+import { readVisibleRows } from '../gmail-dom/rows';
 import { sendPageKey } from '../probe/observe';
-import { activeKey, bundles, prefs } from '../state';
+import { activeKey, bundles, leaving, prefs } from '../state';
 import { dbg } from '../debug';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -21,6 +22,101 @@ async function until(ok: () => boolean, ms: number): Promise<boolean> {
     await wait(80);
   }
   return ok();
+}
+
+/*
+ * The motion. Gmail's own steps (select all, archive, the list emptying)
+ * stay hidden: the rows slide out first, staggered, and the next bundle's
+ * rows rise in. Classes live on <body> because Gmail swaps the list's
+ * containers when it navigates.
+ */
+const OUT = 'gb-arch-out';
+const IN = 'gb-arch-in';
+const STYLE_ID = 'gmail-bundles-archive-style';
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function installStyle() {
+  if (document.getElementById(STYLE_ID)) return;
+  const st = document.createElement('style');
+  st.id = STYLE_ID;
+  const rise = Array.from({ length: 12 }, (_, i) => `body.${IN} div[role="main"] tr.zA:nth-child(${i + 1}){animation-delay:${i * 22}ms}`).join('\n');
+  st.textContent = `
+body.${OUT} div[role="main"] tr.zA {
+  transition: opacity 160ms ease, transform 240ms cubic-bezier(.3,0,.8,.15);
+  opacity: 0 !important; transform: translateX(32px);
+  pointer-events: none;
+}
+body.${OUT} div[role="main"] td.TC,
+body.${OUT} [gh="tm"] > * { opacity: 0 !important; transition: opacity 120ms ease; }
+body.${IN} [gh="tm"] > * { transition: opacity 200ms ease; }
+#gb-arch-note {
+  position: fixed; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 8px;
+  pointer-events: none; font: 500 14px/1.4 'Google Sans', Roboto, system-ui, sans-serif; color: #5f6368;
+  opacity: 0; transform: translateY(4px);
+  transition: opacity 180ms ease, transform 220ms cubic-bezier(.2,0,0,1);
+}
+#gb-arch-note.on { opacity: 1; transform: none; transition-delay: 180ms; }
+#gb-arch-note i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e6f4ea; color: #137333; font-style: normal; font-size: 13px; }
+@media (prefers-color-scheme: dark) { #gb-arch-note { color: #bdc1c6; } #gb-arch-note i { background: #1e3a2a; color: #81c995; } }
+@keyframes gb-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+body.${IN} div[role="main"] tr.zA { animation: gb-rise 260ms cubic-bezier(.2,0,0,1) both; }
+${rise}
+@media (prefers-reduced-motion: reduce) {
+  body.${OUT} div[role="main"] tr.zA { transition: none; transform: none; }
+  body.${IN} div[role="main"] tr.zA { animation: none; }
+}`;
+  document.head.append(st);
+}
+
+/** Slide the rows out, top first. Resolves when they are gone from view. */
+async function rowsOut(rows: HTMLElement[]) {
+  installStyle();
+  const n = Math.min(rows.length, 12);
+  rows.forEach((r, i) => r.style.setProperty('transition-delay', `${Math.min(i, 11) * 28}ms`));
+  document.body.classList.add(OUT);
+  if (!reduced()) await wait(240 + (n - 1) * 28);
+}
+
+/*
+ * Gmail takes about a second to archive and load the next bundle. Rather
+ * than a blank list, say what happened, centered where the rows were. It
+ * only shows if the wait is long enough to notice.
+ */
+let note: HTMLElement | null = null;
+function showNote(text: string) {
+  const main = document.querySelector<HTMLElement>('div[role="main"]');
+  if (!main) return;
+  const r = main.getBoundingClientRect();
+  note?.remove();
+  note = document.createElement('div');
+  note.id = 'gb-arch-note';
+  Object.assign(note.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${Math.min(r.height, 240)}px` });
+  const mark = document.createElement('i');
+  mark.textContent = '✓';
+  note.append(mark, text);
+  document.body.append(note);
+  requestAnimationFrame(() => note?.classList.add('on'));
+}
+function hideNote() {
+  const n = note;
+  note = null;
+  if (!n) return;
+  n.style.transitionDelay = '0ms';
+  n.classList.remove('on');
+  setTimeout(() => n.remove(), 240);
+}
+
+function clearRowStyles() {
+  for (const r of visibleRows()) r.style.removeProperty('transition-delay');
+}
+
+/** Let the next list rise in, then drop the classes. */
+function rowsIn() {
+  hideNote();
+  clearRowStyles();
+  document.body.classList.remove(OUT);
+  document.body.classList.add(IN);
+  setTimeout(() => document.body.classList.remove(IN), 700);
 }
 
 const checked = (r: HTMLElement) => !!r.querySelector('[role="checkbox"][aria-checked="true"]');
@@ -52,6 +148,8 @@ export async function archiveBundle(b: Bundle): Promise<ArchiveResult | null> {
     const n = rows.length;
     // Gmail's keys go to the focused list; start from a clean selection.
     (rows.find((r) => r.classList.contains('btb')) ?? rows[0])?.focus({ preventScroll: true });
+    const index = bundles.peek().findIndex((x) => x.key === b.key);
+    await rowsOut(rows);
     if (rows.some(checked)) {
       sendPageKey('*', 'Digit8', 56, true);
       sendPageKey('n', 'KeyN', 78);
@@ -61,14 +159,23 @@ export async function archiveBundle(b: Bundle): Promise<ArchiveResult | null> {
     sendPageKey('a', 'KeyA', 65);
     if (!(await until(() => visibleRows().length > 0 && visibleRows().every(checked), 1500))) {
       dbg('archive bundle: select all did not take');
+      rowsIn();
       return null;
     }
+    const ids = readVisibleRows().map((r) => r.id).filter((x): x is string => !!x);
     sendPageKey('e', 'KeyE', 69);
-    await until(() => visibleRows().length < n, 4000);
+    showNote(`${b.name} archived`);
+    // One page is the whole bundle: don't wait for Gmail's round trip to
+    // empty the list (most of a second); start loading the next bundle as
+    // soon as Gmail has taken the key. With more pages, wait and see.
+    const whole = n < 50;
+    await until(() => visibleRows().length < n, whole ? 250 : 4000);
     dbg('archive bundle', b.key, n);
 
-    const left = visibleRows().length;
+    const left = whole ? 0 : visibleRows().length;
+    if (whole) markArchived(b.key, ids);
     let next: Bundle | null = null;
+    if (left === 0) leaving.value = { bundle: { ...b, done: true }, index, at: Date.now() };
     if (left === 0 && prefs.peek().autoAdvance) {
       const now = bundles.peek();
       const i = order.indexOf(b.key);
@@ -80,8 +187,12 @@ export async function archiveBundle(b: Bundle): Promise<ArchiveResult | null> {
           break;
         }
       }
-      go(next ? searchHash(next.query) : '#inbox');
+      const target = next;
+      go(target ? searchHash(target.query) : '#inbox');
+      // Keep the old list hidden until the next one is on screen.
+      await until(() => !listLoading() && (target ? activeKey.peek() === target.key : true) && visibleRows().length > 0, 3000);
     }
+    rowsIn();
     return { archived: n - left, more: n >= 50, next };
   } finally {
     busy = false;
