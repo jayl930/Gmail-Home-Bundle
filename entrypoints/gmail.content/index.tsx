@@ -100,7 +100,7 @@ export default defineContentScript({
         s.setProperty('align-self', 'stretch');
         s.setProperty('display', 'block');
         s.setProperty('position', 'relative');
-        // One surface with Gmail's list card: its bottom margin, our left rounding.
+        // Beside Gmail's list card (which keeps its own rounding): its bottom margin, our left rounding.
         const card = listCard();
         const cs = card ? getComputedStyle(card) : null;
         // Same card, panel side faintly tinted (Jay's pick, round 1 option B).

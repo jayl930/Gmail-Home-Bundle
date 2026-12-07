@@ -1,5 +1,6 @@
 import { activeKey, bundles } from '../../lib/state';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
+import { ROW_STYLE } from '../../lib/gmail-dom/skin';
 
 /**
  * Above Gmail's list while a bundle is open: label square, name, counts,
@@ -13,7 +14,7 @@ export function BundleHeader() {
   const fresh = b.done ? 'All clear' : b.unread ? `${b.unread} new` : '';
   const full = b.parent ? `${b.parent}/${b.name}` : b.name;
   return (
-    <section class="bh" aria-label={`Bundle ${b.name}`}>
+    <section class={ROW_STYLE === 'B' ? 'bh inset' : 'bh'} aria-label={`Bundle ${b.name}`}>
       {b.kind === 'home' ? (
         <svg class="bh-home" viewBox="0 0 16 16" width="17" height="17" aria-hidden="true">
           <path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.5V10h-3v3.5H3a.5.5 0 0 1-.5-.5z" fill="currentColor" />
