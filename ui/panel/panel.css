@@ -110,14 +110,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .home .n { font-weight: 700; }
 
 .pin {
-  position: absolute; right: 30px; top: 6px;
-  width: 22px; height: 22px; border-radius: 6px; border: 0; background: var(--bg);
+  position: absolute; right: 34px; top: 7px;
+  width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0;
+  background: transparent; cursor: pointer;
   display: grid; place-items: center; color: var(--ink-3);
-  opacity: 0; transition: opacity var(--t) var(--ease);
+  opacity: 0; transform: translateX(4px);
+  transition: opacity var(--t) var(--ease), transform var(--t) var(--ease), color var(--t) var(--ease), background var(--t) var(--ease);
 }
-.bun:hover .pin { opacity: 1; }
+.pin svg { display: block; }
+.bun:hover .pin { opacity: 1; transform: none; }
+.pin:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .pin.is { color: var(--accent); }
-.pin:hover { color: var(--ink); }
+.pin.is:hover { color: var(--accent); }
 
 /* ---- rail ---- */
 .rail .bun { display: block; padding: 0; margin: 0; background: none; }
