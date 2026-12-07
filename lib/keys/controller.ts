@@ -13,6 +13,7 @@
 import { SEL, q, visibleRows } from '../gmail-dom/selectors';
 import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
+import { dbg } from '../debug';
 import { expandPanel, focusPanel, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
 const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'menu', 'menuitem', 'spinbutton', 'slider']);
@@ -132,7 +133,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
   const seen = new WeakSet<Event>();
   const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', opts.toggleKey]);
   const log = (e: KeyboardEvent, what: string) => {
-    if (ARROWS.has(e.key)) console.info('[gmail-bundles] key', e.key, '→', what, '| target:', describeTarget(e), '| zone:', zone.peek());
+    if (ARROWS.has(e.key)) dbg('key', e.key, '→', what, '| target:', describeTarget(e), '| zone:', zone.peek());
   };
   const onKey = (e: KeyboardEvent) => {
     // We listen on both document and window (after Gmail on each); act once.

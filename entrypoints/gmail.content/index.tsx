@@ -3,7 +3,7 @@ import { effect } from '@preact/signals';
 import { ProbeCard } from '../../ui/probe/ProbeCard';
 import { Panel } from '../../ui/panel/Panel';
 import { gmailIsDark } from '../../lib/gmail-dom/theme';
-import { findSlot } from '../../lib/gmail-dom/layout';
+import { findSlot, nudgeGmailLayout } from '../../lib/gmail-dom/layout';
 import { installPageStyle } from '../../lib/gmail-dom/reader';
 import { watchGmail } from '../../lib/gmail-dom/watch';
 import { installKeyLayer } from '../../lib/keys/controller';
@@ -62,9 +62,14 @@ export default defineContentScript({
       layout();
     };
 
+    let lastW = -1;
     const layout = () => {
       const w = railMode.value ? RAIL_W : prefs.value.width;
       const s = host.style;
+      if (w !== lastW) {
+        if (lastW !== -1) nudgeGmailLayout();
+        lastW = w;
+      }
       s.setProperty('flex', `0 0 ${w}px`);
       s.setProperty('width', `${w}px`);
       s.setProperty('overflow', 'hidden');

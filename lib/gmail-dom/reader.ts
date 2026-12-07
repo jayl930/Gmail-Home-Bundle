@@ -7,6 +7,7 @@
  * An open email has a visible subject heading `h2.hP`.
  */
 import { isVisible } from './selectors';
+import { nudgeGmailLayout } from './layout';
 
 export const SPLIT_PANE = 'div.Nu.S3';
 const SUBJECT = 'h2.hP';
@@ -53,6 +54,9 @@ export function syncEmptyPane(enabled: boolean): boolean {
   const row = pane?.parentElement;
   if (!pane || !row) return false;
   const empty = enabled && !pane.querySelector(SUBJECT);
-  if (row.classList.contains(PANE_EMPTY_CLASS) !== empty) row.classList.toggle(PANE_EMPTY_CLASS, empty);
+  if (row.classList.contains(PANE_EMPTY_CLASS) !== empty) {
+    row.classList.toggle(PANE_EMPTY_CLASS, empty);
+    nudgeGmailLayout();
+  }
   return empty;
 }

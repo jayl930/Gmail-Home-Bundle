@@ -277,7 +277,7 @@ function BundleRow(props: { b: Bundle; rail: boolean; active: boolean; cursor: b
     return (
       <div id={`gb-${b.key}`} data-key={b.key} role="option" aria-selected={active} class={cls} title={`${b.name}${b.total ? ` · ${b.total}` : ''}`} onClick={props.onClick}>
         <span class="chip" style={swatch}>
-          {b.kind === 'home' ? <HomeIcon /> : b.name.slice(0, 1).toUpperCase()}
+          {b.kind === 'home' ? <HomeIcon /> : railLetters(b.name)}
         </span>
         {!b.done && b.total > 0 && <i class="badge">{b.total > 99 ? '99+' : b.total}</i>}
       </div>
@@ -313,6 +313,13 @@ function BundleRow(props: { b: Bundle; rail: boolean; active: boolean; cursor: b
       )}
     </div>
   );
+}
+
+/** Two letters for the rail: "Hmsec" → "Hm", "2.ko_biz" → "Ko", so "Hmsec" and "hitele" differ. */
+export function railLetters(name: string): string {
+  const t = name.replace(/^[^\p{L}\p{N}]+/u, '').replace(/^\d+[.\s_-]*(?=\p{L})/u, '');
+  const chars = [...(t || name)];
+  return (chars[0] ?? '').toUpperCase() + (chars[1] ?? '');
 }
 
 function HomeIcon() {

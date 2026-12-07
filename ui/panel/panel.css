@@ -106,7 +106,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rail .bun:hover { background: none; }
 .chip {
   width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
-  font: 700 13px/1 var(--font-num);
+  font: 700 12.5px/1 var(--font-num); letter-spacing: -0.2px;
   background: color-mix(in srgb, var(--sw, var(--ink-3)) 22%, var(--bg));
   color: var(--ink);
   border: 1px solid var(--line);

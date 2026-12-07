@@ -96,6 +96,7 @@ let seenRowsOn = '';
 function setLive(key: string, rows: { unread: boolean }[]) {
   const c = { total: rows.length, unread: rows.filter((r) => r.unread).length };
   const prev = liveCounts.peek()[key];
+  if (!prev || prev.total !== c.total || prev.unread !== c.unread) dbg('live count', key, c);
   if (!prev || prev.total !== c.total || prev.unread !== c.unread) liveCounts.value = { ...liveCounts.peek(), [key]: c };
 }
 
