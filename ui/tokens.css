@@ -6,6 +6,8 @@
   --bg-sunk: #f6f8fc;
   --bg-hover: #f1f3f4;
   --bg-sel: #e8f0fe;
+  --bg-cur: #e6ebf2; /* keyboard cursor: a fill, never an outline (Jay, 2026-12-07) */
+  --bg-sel-cur: #d3e3fd;
   --ink: #1f1f1f;
   --ink-2: #444746;
   --ink-3: #747775;
@@ -31,6 +33,8 @@
   --bg-sunk: #121212;
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-sel: #253247;
+  --bg-cur: rgba(255, 255, 255, 0.10);
+  --bg-sel-cur: #2f4466;
   --ink: #e3e3e3;
   --ink-2: #c4c7c5;
   --ink-3: #8e918f;
