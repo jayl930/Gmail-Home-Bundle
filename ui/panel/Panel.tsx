@@ -5,8 +5,9 @@ import type { Bundle } from '../../lib/bundles/group';
 import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
+import { scanInbox } from '../../lib/keys/inboxScan';
 import { dbg } from '../../lib/debug';
-import { activeKey, bundles, inboxRows, leaving, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
+import { activeKey, bundles, inboxRows, inboxTotal, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
 
 const MIN_W = 208;
 const MAX_W = 440;
@@ -185,9 +186,16 @@ export function Panel() {
         });
         return;
       }
+      case 'S':
+        handled();
+        void scanInbox();
+        return;
+      case 's':
+        handled();
+        if (e.shiftKey) void scanInbox(); // CDP sends 's' with Shift
+        return;
       case 'x':
       case '#':
-      case 's':
         // Gmail would act on its own cursor row while the user looks at the panel.
         handled();
         return;
@@ -286,6 +294,7 @@ export function Panel() {
         )}
       </div>
 
+      {!rail && <Coverage />}
       {!rail && (
         <footer class="hint" aria-hidden="true">
           <span><kbd>←</kbd>panel</span>
@@ -381,4 +390,30 @@ function ResizeHandle() {
     el.addEventListener('pointerup', onUp);
   };
   return <div class="resize" title="Drag to resize" onPointerDown={onDown} />;
+}
+
+/*
+ * Counts come from the inbox pages the panel has read. When that is not
+ * the whole inbox, say so, and offer the scan (and Gmail's larger page).
+ */
+function Coverage() {
+  const t = inboxTotal.value;
+  const seen = inboxRows.value.length;
+  if (!t || (t.total !== null && t.total <= seen)) return null;
+  const busy = scanning.value;
+  return (
+    <div class="coverage">
+      <span>
+        Counting {seen} of {t.total ?? 'many'} inbox emails
+      </span>
+      <button class="pillbtn small" disabled={busy} title="Read every inbox page (Shift+S in the panel)" onClick={() => void scanInbox()}>
+        {busy ? 'Scanning…' : 'Scan all'}
+      </button>
+      {t.pageSize < 100 && (
+        <a class="tip" href="#settings/general" title="Gmail Settings → General → Maximum page size">
+          Tip: set Gmail's page size to 100
+        </a>
+      )}
+    </div>
+  );
 }

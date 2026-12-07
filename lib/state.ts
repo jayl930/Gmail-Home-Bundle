@@ -25,6 +25,10 @@ export const prefs = signal<UiPrefs>(DEFAULT_PREFS);
 export const inboxRows = signal<RowData[]>([]);
 /** When inboxRows was last read from the page. */
 export const inboxSeenAt = signal(0);
+/** Gmail's inbox total ("1–50 of 234"), and its page size; null until seen or when Gmail says "many". */
+/** The inbox scan is flipping through pages. */
+export const scanning = signal(false);
+export const inboxTotal = signal<{ total: number | null; pageSize: number } | null>(null);
 /** Live counts for a bundle whose search is on screen now, keyed by bundle key. */
 export const liveCounts = signal<Record<string, { total: number; unread: number }>>({});
 

@@ -14,8 +14,8 @@ import { sendPageKey } from '../probe/observe';
 import { activeKey, bundles, leaving, prefs } from '../state';
 import { dbg } from '../debug';
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(ok: () => boolean, ms: number): Promise<boolean> {
+export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export async function until(ok: () => boolean, ms: number): Promise<boolean> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (ok()) return true;
@@ -69,7 +69,7 @@ ${rise}
 }
 
 /** Slide the rows out, top first. Resolves when they are gone from view. */
-async function rowsOut(rows: HTMLElement[]) {
+export async function rowsOut(rows: HTMLElement[]) {
   installStyle();
   const n = Math.min(rows.length, 12);
   rows.forEach((r, i) => r.style.setProperty('transition-delay', `${Math.min(i, 11) * 28}ms`));
@@ -83,7 +83,7 @@ async function rowsOut(rows: HTMLElement[]) {
  * only shows if the wait is long enough to notice.
  */
 let note: HTMLElement | null = null;
-function showNote(text: string) {
+export function showNote(text: string, markText = '✓') {
   const main = document.querySelector<HTMLElement>('div[role="main"]');
   if (!main) return;
   const r = main.getBoundingClientRect();
@@ -92,10 +92,18 @@ function showNote(text: string) {
   note.id = 'gb-arch-note';
   Object.assign(note.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${Math.min(r.height, 240)}px` });
   const mark = document.createElement('i');
-  mark.textContent = '✓';
-  note.append(mark, text);
+  mark.textContent = markText;
+  const label = document.createElement('span');
+  label.textContent = text;
+  if (markText) note.append(mark);
+  note.append(label);
   document.body.append(note);
   requestAnimationFrame(() => note?.classList.add('on'));
+}
+/** Change the note's words in place (no new fade). */
+export function setNoteText(text: string) {
+  const span = note?.querySelector('span');
+  if (span) span.textContent = text;
 }
 function hideNote() {
   const n = note;
@@ -111,7 +119,7 @@ function clearRowStyles() {
 }
 
 /** Let the next list rise in, then drop the classes. */
-function rowsIn() {
+export function rowsIn() {
   hideNote();
   clearRowStyles();
   document.body.classList.remove(OUT);

@@ -159,6 +159,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } }
 
+/* ---- inbox coverage ---- */
+.coverage {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  margin: 0 10px 8px; padding: 9px 10px; border-radius: var(--r-m);
+  background: var(--bg-hover); color: var(--ink-2, var(--ink-3)); font-size: 12px;
+}
+.coverage span { flex: 1 1 auto; }
+.pillbtn.small { padding: 3px 10px; font-size: 12px; }
+.pillbtn:disabled { opacity: 0.6; cursor: default; }
+.coverage .tip { flex-basis: 100%; color: var(--ink-3); font-size: 11.5px; text-decoration: none; }
+.coverage .tip:hover { text-decoration: underline; }
+
 /* ---- footer hint ---- */
 .hint {
   display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;

@@ -9,8 +9,8 @@ import { visibleRows } from './selectors';
 import { emailOpen, syncEmptyPane } from './reader';
 import { readVisibleRows } from './rows';
 import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
-import { activeKey, bundles, inboxRows, inboxSeenAt, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
-import type { RowData } from '../bundles/group';
+import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
+import { NO_LABEL_KEY, type RowData } from '../bundles/group';
 
 const THREAD_ID = /^[A-Za-z0-9]{16,}$/;
 
@@ -103,6 +103,7 @@ function viewIsStale(): boolean {
 function read() {
   syncEmptyPane(prefs.peek().hideEmptyPane);
   const open = emailOpen();
+  trackOpenEmail();
   const rowsVisible = visibleRows().length > 0;
   const key = keyForHash();
   markNav();
@@ -115,7 +116,7 @@ function read() {
     activeKey.value = key;
     if (stale) return; // still the previous list: wait for Gmail
     if (isInboxView() && rowsVisible) {
-      const rows = readVisibleRows().map(strip);
+      const rows = mergePage(readVisibleRows().map(strip));
       if (JSON.stringify(rows) !== JSON.stringify(inboxRows.value)) inboxRows.value = rows;
       pruneIncluded(rows);
       inboxSeenAt.value = Date.now();
@@ -134,6 +135,7 @@ function read() {
         setLive(key, []);
         dropGone([]);
       }
+      if (key === NO_LABEL_KEY && !open && (rowsVisible || gmailSaysNoResults())) catchUpNoLabel();
       if (!open && (rowsVisible || gmailSaysNoResults())) includeMissed(key);
       // Otherwise Gmail is still loading: keep the last counts.
     }
@@ -216,17 +218,36 @@ let lastBundle: string | null = null;
  * the list never showed them going. Drop them here (Undo still restores).
  */
 export function markArchived(key: string, ids: string[]) {
+  dropIds(ids, key);
+  liveCounts.value = { ...liveCounts.peek(), [key]: { total: 0, unread: 0 } };
+}
+
+/** Conversations that left the inbox: drop them, and let Undo bring them back. */
+function dropIds(ids: string[], key: string | null = null) {
   const goneSet = new Set(ids);
   for (const id of ids) seenInView.delete(id);
   const rows = inboxRows.peek();
   // Gmail may already have emptied the list and dropGone recorded them: keep those too.
   const earlier = lastDropped && Date.now() - lastDropped.at < 5000 ? lastDropped.rows.filter((r) => r.id && goneSet.has(r.id)) : [];
   const now = rows.filter((r) => r.id && goneSet.has(r.id) && !earlier.some((x) => x.id === r.id));
+  if (!earlier.length && !now.length) return;
   lastDropped = { rows: [...earlier, ...now], at: Date.now() };
   lastBundle = key;
+  // Counts read inside a bundle win over the inbox snapshot: take these off them too.
+  const lc = { ...liveCounts.peek() };
+  let lcChanged = false;
+  for (const r of now) {
+    const keys = r.labels.length ? r.labels.map((l) => 'label:' + l) : [NO_LABEL_KEY];
+    for (const k of keys) {
+      const c = lc[k];
+      if (!c || k === key) continue;
+      lc[k] = { total: Math.max(0, c.total - 1), unread: Math.max(0, c.unread - (r.unread ? 1 : 0)) };
+      lcChanged = true;
+    }
+  }
+  if (lcChanged) liveCounts.value = lc;
   inboxRows.value = rows.filter((r) => !r.id || !goneSet.has(r.id));
-  liveCounts.value = { ...liveCounts.peek(), [key]: { total: 0, unread: 0 } };
-  dbg('archived bundle', key, ids.length);
+  dbg('left the inbox', key ?? 'open email', ids.length);
 }
 
 /*
@@ -243,7 +264,10 @@ export function restoreDropped() {
   inboxRows.value = [...inboxRows.peek(), ...back];
   // The bundle we left shows its mail again.
   const lc = { ...liveCounts.peek() };
-  for (const r of back) for (const l of r.labels) delete lc['label:' + l];
+  for (const r of back) {
+    for (const l of r.labels) delete lc['label:' + l];
+    if (!r.labels.length) delete lc[NO_LABEL_KEY];
+  }
   if (lastBundle) delete lc[lastBundle];
   liveCounts.value = lc;
 }
@@ -254,9 +278,149 @@ export function restoreDropped() {
  * the inbox.
  */
 function upsertInbox() {
-  const have = new Set(inboxRows.peek().map((r) => r.id));
-  const add = readVisibleRows().map(strip).filter((r) => r.id && !have.has(r.id));
-  if (add.length) inboxRows.value = [...inboxRows.peek(), ...add];
+  const fresh = new Map(readVisibleRows().map(strip).filter((r) => r.id).map((r) => [r.id, r]));
+  const rows = inboxRows.peek();
+  let changed = false;
+  // Known ones: take their labels as they are now (a label added since the inbox was read).
+  const next = rows.map((r) => {
+    const f = r.id ? fresh.get(r.id) : undefined;
+    if (!f) return r;
+    fresh.delete(r.id!);
+    if (JSON.stringify(f.labels) === JSON.stringify(r.labels) && f.unread === r.unread) return r;
+    changed = true;
+    return f;
+  });
+  if (fresh.size) changed = true;
+  if (changed) inboxRows.value = [...next, ...fresh.values()];
+}
+
+/*
+ * Inbox pages. Gmail shows one page (50 or 100) at a time; each page the
+ * user opens adds its rows, and none replaces another (page 2 used to
+ * replace page 1). When page 1 holds the whole inbox, the rest is dropped.
+ */
+const pageIds = new Map<number, string[]>();
+
+function pageNumber(): number {
+  const m = listHash().match(/\/p(\d+)$/);
+  return m ? Number(m[1]) : 1;
+}
+
+/** Gmail's pager, "1–50 of 234" (or "of many"). */
+function readPager(): { first: number; last: number; total: number | null } | null {
+  const el = [...document.querySelectorAll<HTMLElement>('div[role="main"] .Dj, [gh="tm"] .Dj')].find((e) => e.offsetParent !== null);
+  const nums = el?.innerText.match(/\d[\d,.]*/g)?.map((x) => Number(x.replace(/[,.]/g, '')));
+  if (!nums || nums.length < 2) return null;
+  return { first: nums[0]!, last: nums[1]!, total: nums[2] ?? null };
+}
+
+function mergePage(rows: RowData[]): RowData[] {
+  const p = pageNumber();
+  const pager = readPager();
+  if (pager) {
+    const pageSize = p === 1 ? Math.max(rows.length, pager.last - pager.first + 1) : inboxTotal.peek()?.pageSize ?? 50;
+    const t = { total: pager.total, pageSize: p === 1 && pager.total !== null && pager.total <= rows.length ? Math.max(pageSize, 50) : pageSize };
+    if (JSON.stringify(t) !== JSON.stringify(inboxTotal.peek())) inboxTotal.value = t;
+  }
+  const ids = rows.map((r) => r.id).filter((x): x is string => !!x);
+  const whole = p === 1 && (pager ? pager.total !== null && pager.total <= rows.length : rows.length < 50);
+  if (whole) {
+    pageIds.clear();
+    pageIds.set(1, ids);
+    return rows;
+  }
+  // Pages are read at different times: a conversation belongs to the page it was last seen on.
+  const here = new Set(ids);
+  for (const [n, list] of pageIds) if (n !== p) pageIds.set(n, list.filter((id) => !here.has(id)));
+  pageIds.set(p, ids);
+  const known = new Map(inboxRows.peek().map((r) => [r.id, r]));
+  for (const r of rows) known.set(r.id, r);
+  const out: RowData[] = [];
+  const used = new Set<string>();
+  for (const n of [...pageIds.keys()].sort((a, b) => a - b)) {
+    for (const id of pageIds.get(n)!) {
+      const r = known.get(id);
+      if (r && !used.has(id)) {
+        out.push(r);
+        used.add(id);
+      }
+    }
+  }
+  // Found by bundle searches, on no page read yet.
+  for (const r of inboxRows.peek()) if (r.id && !used.has(r.id)) out.push(r);
+  return out;
+}
+
+/*
+ * "No label" is complete on screen: an inbox row we counted there that is
+ * missing has left the inbox (deleted on the phone, say). Drop it now
+ * instead of waiting for the next inbox visit.
+ */
+function catchUpNoLabel() {
+  const rows = readVisibleRows();
+  if (rows.length >= 50) return;
+  const here = new Set(rows.map((r) => r.id));
+  const hidden = settings.peek().hidden;
+  const keep = inboxRows.peek().filter((r) => !r.id || here.has(r.id) || r.labels.some((l) => !hidden.includes(l)));
+  if (keep.length !== inboxRows.peek().length) {
+    dbg('no label: caught up', inboxRows.peek().length - keep.length);
+    inboxRows.value = keep;
+  }
+}
+
+/*
+ * Archive or delete from an open email. Gmail shows its Undo toast and
+ * moves on (back to the list, or the next email). The list never showed
+ * the row leaving, so drop the conversation here. A label or star change
+ * also has Undo, but the same email stays open, so it is left alone.
+ */
+let shownOpen: string | null = null;
+let toastShown = '';
+let pendingDrop: { id: string; at: number } | null = null;
+
+function openThreadId(): string | null {
+  const id = document.querySelector('h2.hP[data-thread-perm-id]')?.getAttribute('data-thread-perm-id');
+  return id ? '#' + id : null;
+}
+
+/** The text of Gmail's toast while it offers Undo; '' when there is none. */
+function undoToast(): string {
+  const l = document.getElementById('link_undo');
+  if (!l || l.offsetParent === null) return '';
+  return (l.closest('[role="alert"]') ?? l.parentElement)?.textContent ?? 'undo';
+}
+
+/** The open email's "Inbox" label chip (div.hN[data-name=Inbox], verified 2026-12-07). */
+function openHasInboxChip(): boolean | null {
+  const h = document.querySelector('h2.hP[data-thread-perm-id]');
+  if (!h) return null;
+  return !!h.parentElement?.querySelector('.hN[data-name="Inbox"]');
+}
+let chipOf: { id: string; inbox: boolean } | null = null;
+
+function trackOpenEmail() {
+  const now = openThreadId();
+  // Archived while it stays on screen (a search result): its Inbox chip goes.
+  const chip = openHasInboxChip();
+  if (now && chip !== null) {
+    if (chipOf?.id === now && chipOf.inbox && !chip) {
+      dropIds([now]);
+      pendingDrop = null;
+    } else if (chipOf?.id === now && !chipOf.inbox && chip && lastDropped?.rows.some((r) => r.id === now)) {
+      restoreDropped(); // back in the inbox (Undo, or a redraw of the header)
+    }
+    chipOf = { id: now, inbox: chip };
+  } else chipOf = null;
+  const toast = undoToast();
+  // A new toast (or new text in one still showing) is a new action.
+  if (toast && toast !== toastShown && shownOpen) pendingDrop = { id: shownOpen, at: Date.now() };
+  toastShown = toast;
+  if (pendingDrop && Date.now() - pendingDrop.at > 2500) pendingDrop = null;
+  if (pendingDrop && now !== pendingDrop.id) {
+    dropIds([pendingDrop.id]);
+    pendingDrop = null;
+  }
+  shownOpen = now;
 }
 
 /** Forget included conversations that have left the inbox. */
