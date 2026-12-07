@@ -9,7 +9,7 @@ import { visibleRows } from './selectors';
 import { emailOpen, syncEmptyPane } from './reader';
 import { readVisibleRows } from './rows';
 import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
-import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
+import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
 import { NO_LABEL_KEY, type RowData } from '../bundles/group';
 
 const THREAD_ID = /^[A-Za-z0-9]{16,}$/;
@@ -104,6 +104,8 @@ function read() {
   syncEmptyPane(prefs.peek().hideEmptyPane);
   const open = emailOpen();
   trackOpenEmail();
+  const u = readInboxUnread();
+  if (u !== inboxUnread.peek()) inboxUnread.value = u;
   const rowsVisible = visibleRows().length > 0;
   const key = keyForHash();
   markNav();
@@ -304,6 +306,19 @@ const pageIds = new Map<number, string[]>();
 function pageNumber(): number {
   const m = listHash().match(/\/p(\d+)$/);
   return m ? Number(m[1]) : 1;
+}
+
+/*
+ * Gmail's sidebar Inbox link carries its unread count in aria-label
+ * ("Inbox 22 unread", verified 2026-12-07; 0 shows as plain "Inbox").
+ * English only for now: other languages give null and no hint.
+ */
+function readInboxUnread(): number | null {
+  const a = [...document.querySelectorAll('[aria-label^="Inbox"]')].map((e) => e.getAttribute('aria-label')!).find((l) => /^Inbox( \d|$)/.test(l.trim()));
+  if (!a) return null;
+  const m = a.match(/^Inbox\s+([\d,]+)\s+unread/i);
+  if (m) return Number(m[1]!.replace(/,/g, ''));
+  return /^Inbox$/i.test(a.trim()) ? 0 : null;
 }
 
 /** Gmail's pager, "1–50 of 234" (or "of many"). */

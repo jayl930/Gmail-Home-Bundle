@@ -50,6 +50,7 @@ npm test         # unit tests
 | List or panel | Shift+E | Archive the whole bundle (one page, up to 50): its rows slide out, the bundle folds out of the panel, and the next bundle with mail rises in. Gmail's Undo / `z` brings it back |
 | List or panel | Shift+D | Same, but moves the bundle's mail to Trash (for newsletters and ads). Undo / `z` brings it back |
 | List | `#` | Delete the conversation under the cursor (no need to tick it first) |
+| Panel | r | Refresh: ask Gmail for new mail and re-read the inbox (also the ↻ button; a dot on it means Gmail has unread mail the panel hasn't seen) |
 | Panel | Shift+S | Scan all inbox pages (also the "Scan all" button when counts are partial) |
 | Open email | ↑ ↓ | Scroll |
 | Open email | ← / Esc | Close it, back to where you were |

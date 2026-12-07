@@ -5,9 +5,9 @@ import type { Bundle } from '../../lib/bundles/group';
 import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
-import { scanInbox } from '../../lib/keys/inboxScan';
+import { refreshBundles, scanInbox } from '../../lib/keys/inboxScan';
 import { dbg } from '../../lib/debug';
-import { activeKey, bundles, inboxRows, inboxTotal, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
+import { activeKey, bundles, inboxRows, inboxTotal, inboxUnread, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
 
 const MIN_W = 208;
 const MAX_W = 440;
@@ -186,6 +186,10 @@ export function Panel() {
         });
         return;
       }
+      case 'r':
+        handled();
+        void refreshBundles();
+        return;
       case 'S':
         handled();
         void scanInbox();
@@ -209,6 +213,7 @@ export function Panel() {
     <aside class={`panel ${rail ? 'rail' : ''} ${focused ? 'focused' : ''}`} aria-label="Bundles">
       <header class="head">
         {!rail && <span class="title">Bundles</span>}
+        {!rail && <RefreshButton />}
         <button
           class="icon"
           title={rail ? 'Expand panel (\\)' : 'Collapse panel (\\)'}
@@ -415,5 +420,25 @@ function Coverage() {
         </a>
       )}
     </div>
+  );
+}
+
+/*
+ * Refresh: ask Gmail for new mail and re-read the whole inbox. A dot shows
+ * when Gmail's own unread count is higher than what the panel has seen.
+ */
+function RefreshButton() {
+  const busy = scanning.value;
+  const gmail = inboxUnread.value;
+  const ours = inboxRows.value.filter((r) => r.unread).length;
+  const behind = !busy && gmail !== null && gmail > ours ? gmail - ours : 0;
+  const title = busy ? 'Refreshing…' : behind ? `${behind} new in the inbox. Refresh bundles (r)` : 'Refresh bundles (r)';
+  return (
+    <button class={`icon refresh ${busy ? 'spin' : ''} ${behind ? 'behind' : ''}`} title={title} aria-label={title} disabled={busy} onClick={() => void refreshBundles()}>
+      <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+        <path d="M16 10a6 6 0 1 1-1.76-4.24M16 3.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      {behind > 0 && <i class="newdot" />}
+    </button>
   );
 }
