@@ -8,7 +8,7 @@ import { batch } from '@preact/signals';
 import { visibleRows } from './selectors';
 import { emailOpen, syncEmptyPane } from './reader';
 import { readVisibleRows } from './rows';
-import { go, searchHash } from './nav';
+import { go, searchHash, setBeforeGo } from './nav';
 import { activeKey, bundles, inboxRows, inboxSeenAt, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
 import type { RowData } from '../bundles/group';
 
@@ -44,7 +44,7 @@ export function keyForHash(h = location.hash): string | null {
   return null;
 }
 
-const strip = ({ el: _el, subject: _s, ...r }: ReturnType<typeof readVisibleRows>[number]): RowData => r;
+const strip = ({ el: _el, ...r }: ReturnType<typeof readVisibleRows>[number]): RowData => r;
 
 /*
  * Right after the hash changes, Gmail still shows the previous list until the
@@ -55,6 +55,8 @@ const strip = ({ el: _el, subject: _s, ...r }: ReturnType<typeof readVisibleRows
 let staleSig: string | null = null;
 let staleUntil = 0;
 let lastList = listHash();
+/** Conversations shown in the current list since we got here. */
+const seenInView = new Set<string>();
 
 function viewSig(): string {
   const rows = visibleRows();
@@ -63,10 +65,11 @@ function viewSig(): string {
 }
 
 /** Called on every hash change, before Gmail has drawn the new list. */
-function markNav() {
-  const here = listHash();
+function markNav(to = location.hash) {
+  const here = listHash(to);
   if (here === lastList) return;
   lastList = here;
+  seenInView.clear();
   staleSig = viewSig();
   staleUntil = Date.now() + 3000;
 }
@@ -103,21 +106,21 @@ function read() {
     if (isInboxView() && rowsVisible) {
       const rows = readVisibleRows().map(strip);
       if (JSON.stringify(rows) !== JSON.stringify(inboxRows.value)) inboxRows.value = rows;
+      pruneIncluded(rows);
       inboxSeenAt.value = Date.now();
       // The inbox is the source of truth again; drop per-bundle live counts.
       const lc = liveCounts.value;
       if (Object.keys(lc).some((k) => k !== 'home')) liveCounts.value = lc.home ? { home: lc.home } : {};
     } else if (key) {
       if (rowsVisible) {
-        seenRowsOn = listHash();
-        setLive(key, readVisibleRows());
+        const rows = readVisibleRows();
+        setLive(key, rows);
+        dropGone(rows);
       } else if (!open && gmailSaysNoResults()) {
-        // Gmail found nothing. If this view never showed mail but the inbox
-        // has mail with this label, the search form may be wrong: try the
-        // other form once. If mail was here and went (archived), it is empty.
-        if (seenRowsOn !== listHash() && inboxCount(key) > 0 && scheduleFallback(key)) return;
         setLive(key, []);
+        dropGone([]);
       }
+      if (!open && (rowsVisible || gmailSaysNoResults())) includeMissed(key);
       // Otherwise Gmail is still loading: keep the last counts.
     }
   });
@@ -133,7 +136,6 @@ function gmailSaysNoResults(): boolean {
   return [...document.querySelectorAll<HTMLElement>('div[role="main"] td.TC')].some((td) => td.offsetParent !== null && td.textContent!.trim().length > 0);
 }
 
-let seenRowsOn = '';
 
 function setLive(key: string, rows: { unread: boolean }[]) {
   const c = { total: rows.length, unread: rows.filter((r) => r.unread).length };
@@ -142,49 +144,68 @@ function setLive(key: string, rows: { unread: boolean }[]) {
   if (!prev || prev.total !== c.total || prev.unread !== c.unread) liveCounts.value = { ...liveCounts.peek(), [key]: c };
 }
 
-/** How many inbox threads carried this label when we last saw the inbox. */
-function inboxCount(key: string): number {
-  if (!key.startsWith('label:')) return 0;
+
+const includeTried = new Set<string>();
+
+/*
+ * The inbox showed conversations with this label that the bundle search did
+ * not find (their newest email lacks the label). Add them to the bundle by
+ * subject and search again. Once per label and set of conversations.
+ */
+function includeMissed(key: string) {
+  if (!key.startsWith('label:')) return;
   const label = key.slice('label:'.length);
-  return inboxRows.peek().filter((r) => r.labels.includes(label)).length;
+  const found = new Set(readVisibleRows().map((r) => r.id));
+  // A conversation that was in this list and went was archived, not missed.
+  if (found.size >= 50) return; // a full page: the rest may be on the next one
+  const s = settings.peek();
+  const have = s.include?.[label] ?? [];
+  const missed = inboxRows
+    .peek()
+    .filter((r) => r.id && r.subject && r.labels.includes(label) && !found.has(r.id) && !seenInView.has(r.id) && !have.some((t) => t.id === r.id));
+  if (!missed.length) return;
+  const tag = label + '|' + missed.map((r) => r.id).join(',');
+  if (includeTried.has(tag)) return;
+  includeTried.add(tag);
+  dbg('bundle search missed', label, missed.map((r) => r.subject));
+  const next = [...have, ...missed.map((r) => ({ id: r.id!, subject: r.subject! }))];
+  settings.value = { ...s, include: { ...s.include, [label]: next } };
+  const b = bundles.peek().find((x) => x.key === key);
+  if (b) go(searchHash(b.query));
 }
 
-const triedFallback = new Set<string>();
-let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
-let fallbackFor = '';
-
-/** If a label search stays empty, switch that label to the other search form and retry once. */
-function scheduleFallback(key: string): boolean {
-  if (!key.startsWith('label:')) return false;
-  if (triedFallback.has(key)) {
-    // Both forms found nothing: the bundle really is empty. Go back to the
-    // default form so a stale switch never sticks.
-    const label = key.slice('label:'.length);
-    const s = settings.peek();
-    if (s.labelForms?.[label]) {
-      const { [label]: _drop, ...rest } = s.labelForms;
-      settings.value = { ...s, labelForms: rest };
-    }
-    return false;
+/*
+ * Remember what this list showed. A conversation that disappears from it
+ * was archived (or moved) here: take it out of the inbox snapshot too, so
+ * every bundle's count drops at once, not only this one's.
+ */
+function dropGone(rows: { id: string | null }[]) {
+  const now = new Set(rows.map((r) => r.id).filter((x): x is string => !!x));
+  const gone = [...seenInView].filter((id) => !now.has(id));
+  for (const id of now) seenInView.add(id);
+  if (!gone.length) return;
+  for (const id of gone) seenInView.delete(id);
+  const goneSet = new Set(gone);
+  const kept = inboxRows.peek().filter((r) => !r.id || !goneSet.has(r.id));
+  if (kept.length !== inboxRows.peek().length) {
+    dbg('left the list (archived here)', gone.length);
+    inboxRows.value = kept;
   }
-  const hash = location.hash;
-  if (fallbackFor === hash) return true; // already waiting
-  clearTimeout(fallbackTimer);
-  fallbackFor = hash;
-  fallbackTimer = setTimeout(() => {
-    fallbackFor = '';
-    if (location.hash !== hash || visibleRows().length || !gmailSaysNoResults()) return;
-    const label = key.slice('label:'.length);
-    triedFallback.add(key);
-    dbg('label search found nothing, switching form', label);
-    const s = settings.peek();
-    const cur = s.labelForms?.[label] ?? 'hyphen';
-    const next = cur === 'hyphen' ? 'quoted' : 'hyphen';
-    settings.value = { ...s, labelForms: { ...s.labelForms, [label]: next } };
-    const b = bundles.peek().find((x) => x.key === key);
-    if (b) go(searchHash(b.query));
-  }, 600);
-  return true;
+}
+
+/** Forget included conversations that have left the inbox. */
+function pruneIncluded(rows: RowData[]) {
+  const s = settings.peek();
+  if (!s.include) return;
+  const inInbox = new Set(rows.map((r) => r.id));
+  let changed = false;
+  const next: NonNullable<typeof s.include> = {};
+  for (const [label, list] of Object.entries(s.include)) {
+    const keep = list.filter((t) => inInbox.has(t.id));
+    if (keep.length !== list.length) changed = true;
+    if (keep.length) next[label] = keep;
+  }
+  if (changed) settings.value = { ...s, include: next };
 }
 
 export function watchGmail(onChange?: () => void): () => void {
@@ -198,6 +219,7 @@ export function watchGmail(onChange?: () => void): () => void {
     });
   };
   rescan = schedule;
+  setBeforeGo((to) => markNav(to));
   let observed: Element | null = null;
   const mo = new MutationObserver(schedule);
   const attach = () => {

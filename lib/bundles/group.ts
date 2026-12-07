@@ -10,6 +10,12 @@ export interface RowData {
   senders: string[];
   labels: string[];
   labelColors: Record<string, string>;
+  subject?: string;
+}
+
+export interface IncludedThread {
+  id: string;
+  subject: string;
 }
 
 export type BundleKind = 'home' | 'label' | 'nolabel';
@@ -50,8 +56,14 @@ export interface BundleSettings {
   countMode: 'all' | 'unread';
   showNoLabel: boolean;
   home: HomeSection[];
-  /** Search form that worked for a label, learned when the other returned nothing. */
+  /** Unused since 0.2.11 (the hyphen form is Gmail's own); kept so old saved settings load. */
   labelForms?: Record<string, LabelForm>;
+  /**
+   * Inbox conversations a label search misses: Gmail matches labels per
+   * email, so a conversation whose newest (inbox) email lacks the label is
+   * not found by in:inbox label:X. Each is added to its bundle by subject.
+   */
+  include?: Record<string, IncludedThread[]>;
 }
 
 export const DEFAULT_SETTINGS: BundleSettings = {
@@ -133,7 +145,7 @@ export function groupRows(rows: RowData[], s: BundleSettings): Bundle[] {
     makeBundle('label', 'label:' + l, byLabel.get(l)!, s, {
       label: l,
       ...splitPath(l),
-      query: bundleQuery(l, s.labelForms?.[l]),
+      query: bundleQuery(l, 'hyphen', (s.include?.[l] ?? []).map((t) => t.subject)),
       color: colors.get(l) ?? '',
       pinned: s.pinned.includes(l),
     });

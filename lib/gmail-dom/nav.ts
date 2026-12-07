@@ -29,13 +29,28 @@ export function searchHash(query: string): string {
  * Hyphen form is how Gmail itself writes label searches; the quoted form
  * returned nothing for nested labels with spaces on real Gmail (2026-12-06).
  */
-export function bundleQuery(label: string, form: LabelForm = 'hyphen'): string {
-  return `in:inbox ${labelTerm(label, form)}`;
+export function bundleQuery(label: string, form: LabelForm = 'hyphen', subjects: string[] = []): string {
+  const term = labelTerm(label, form);
+  if (!subjects.length) return `in:inbox ${term}`;
+  return `in:inbox (${[term, ...subjects.map(subjectTerm)].join(' OR ')})`;
+}
+
+/** subject:"…" for a conversation subject; quotes inside are dropped. */
+export function subjectTerm(subject: string): string {
+  return `subject:"${subject.replace(/"/g, ' ').replace(/\s+/g, ' ').trim()}"`;
 }
 
 /** Inbox mail with no user label. Gmail has has:nouserlabels. */
 export const NO_LABEL_QUERY = 'in:inbox has:nouserlabels';
 
+let beforeGo: ((hash: string) => void) | null = null;
+/** Lets the watcher note what is on screen before we navigate away from it. */
+export function setBeforeGo(fn: ((hash: string) => void) | null) {
+  beforeGo = fn;
+}
+
 export function go(hash: string): void {
-  if (location.hash !== hash) location.hash = hash;
+  if (location.hash === hash) return;
+  beforeGo?.(hash);
+  location.hash = hash;
 }
