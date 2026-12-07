@@ -9,25 +9,21 @@ export function BundleHeader() {
   const key = activeKey.value;
   const b = key ? bundles.value.find((x) => x.key === key) : undefined;
   if (!b) return null;
-  const counts = b.done
-    ? 'All clear'
-    : `${b.total} ${b.total === 1 ? 'conversation' : 'conversations'}${b.unread ? `, ${b.unread} unread` : ''}`;
+  // Gmail already shows the total (1–11 of 11), so the header only says what is new.
+  const fresh = b.done ? 'All clear' : b.unread ? `${b.unread} new` : '';
   const full = b.parent ? `${b.parent}/${b.name}` : b.name;
   return (
     <section class="bh" aria-label={`Bundle ${b.name}`}>
-      <div class="bh-main">
-        <div class="bh-title">
-          {b.kind === 'home' ? (
-            <svg class="bh-home" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
-              <path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.5V10h-3v3.5H3a.5.5 0 0 1-.5-.5z" fill="currentColor" />
-            </svg>
-          ) : (
-            <span class="bh-sq" style={b.color ? { '--sw': b.color } : undefined} aria-hidden="true" />
-          )}
-          <h1 title={full}>{b.name}</h1>
-        </div>
-        <div class="bh-sub">{counts}</div>
-      </div>
+      {b.kind === 'home' ? (
+        <svg class="bh-home" viewBox="0 0 16 16" width="17" height="17" aria-hidden="true">
+          <path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.5V10h-3v3.5H3a.5.5 0 0 1-.5-.5z" fill="currentColor" />
+        </svg>
+      ) : (
+        <span class="bh-dot" style={b.color ? { '--sw': b.color } : undefined} aria-hidden="true" />
+      )}
+      <h1 title={full}>{b.name}</h1>
+      {fresh && <span class="bh-new">{fresh}</span>}
+      <span class="bh-fill" />
       {b.kind === 'label' && !b.done && (
         <div class="bh-acts">
           <button class="bh-btn" title="Archive every conversation in this bundle" onClick={() => void archiveBundle(b)}>

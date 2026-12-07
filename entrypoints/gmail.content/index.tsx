@@ -93,10 +93,12 @@ export default defineContentScript({
         s.setProperty('align-self', 'stretch');
         s.setProperty('display', 'block');
         s.setProperty('position', 'relative');
-        // One surface with Gmail's list card: its colour, its bottom margin, our left rounding.
+        // One surface with Gmail's list card: its bottom margin, our left rounding.
         const card = listCard();
         const cs = card ? getComputedStyle(card) : null;
-        s.setProperty('background', cs?.backgroundColor || 'transparent');
+        // Same card, panel side faintly tinted (Jay's pick, round 1 option B).
+        const cardBg = cs?.backgroundColor || '#ffffff';
+        s.setProperty('background', `color-mix(in srgb, ${cardBg} 96%, #6f8fbf)`);
         s.setProperty('margin-bottom', cs?.marginBottom || '0px');
         s.setProperty('border-radius', '16px 0 0 16px');
       }

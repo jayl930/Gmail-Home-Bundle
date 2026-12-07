@@ -37,6 +37,23 @@ body.${IN_BUNDLE} div[role="main"] tr.zA:has(.brd) .bog::after {
   content: ""; display: inline-block; width: 13px; height: 13px; margin-left: 6px; vertical-align: -2px;
   background: currentColor; opacity: 0.55; -webkit-mask: ${CLIP} center / contain no-repeat; mask: ${CLIP} center / contain no-repeat;
 }
+/* Soft rows (Jay's pick B, 2026-12-07): no borders, blue bar or raised shadow; a rounded soft
+   highlight, a small dark dot on unread rows, a quieter preview. Classes stay, only looks change. */
+body.${IN_BUNDLE} div[role="main"] table.F.cf.zt { margin: 0 8px; width: calc(100% - 16px) !important; }
+body.${IN_BUNDLE} div[role="main"] tr.zA { background: transparent !important; box-shadow: none !important; }
+body.${IN_BUNDLE} div[role="main"] tr.zA > td { background: transparent; box-shadow: none !important; border: 0 !important; transition: background 120ms; }
+body.${IN_BUNDLE} div[role="main"] tr.zA:hover > td { background: #f1f3f4 !important; }
+body.${IN_BUNDLE} div[role="main"] tr.zA.btb > td { background: #eef2f7 !important; }
+body.${IN_BUNDLE} div[role="main"] tr.zA.x7 > td { background: #e8f0fe !important; }
+body.${IN_BUNDLE} div[role="main"] tr.zA > td:first-child { border-radius: 10px 0 0 10px; }
+body.${IN_BUNDLE} div[role="main"] tr.zA > td:last-child { border-radius: 0 10px 10px 0; }
+body.${IN_BUNDLE} div[role="main"] tr.zA td.PF > * { visibility: hidden; }
+body.${IN_BUNDLE} div[role="main"] tr.zE td.yX { position: relative; }
+body.${IN_BUNDLE} div[role="main"] tr.zE td.yX::before {
+  content: ""; position: absolute; left: -11px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px;
+  border-radius: 50%; background: currentColor;
+}
+body.${IN_BUNDLE} div[role="main"] tr.zA .y2 { color: #80868b !important; }
 body.${SKIN} div[role="main"] .Nr > .Nt { background: linear-gradient(#e3e6ea, #e3e6ea) center / 1px 100% no-repeat !important; border: 0 !important; box-shadow: none !important; }
 `;
   document.head.append(st);
