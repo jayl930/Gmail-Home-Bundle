@@ -46,17 +46,60 @@ export function keyForHash(h = location.hash): string | null {
 
 const strip = ({ el: _el, subject: _s, ...r }: ReturnType<typeof readVisibleRows>[number]): RowData => r;
 
+/*
+ * Right after the hash changes, Gmail still shows the previous list until the
+ * new results arrive. Counting then gave the new bundle the old bundle's
+ * numbers for a moment (Home showed 3 instead of 1). So remember what was on
+ * screen when the hash changed, and don't read until it changes.
+ */
+let staleSig: string | null = null;
+let staleUntil = 0;
+let lastList = listHash();
+
+function viewSig(): string {
+  const rows = visibleRows();
+  if (rows.length) return rows.map((r) => r.querySelector('[data-thread-id],[data-legacy-thread-id]')?.getAttribute('data-thread-id') ?? r.textContent?.slice(0, 40)).join('|');
+  return gmailSaysNoResults() ? 'none' : '';
+}
+
+/** Called on every hash change, before Gmail has drawn the new list. */
+function markNav() {
+  const here = listHash();
+  if (here === lastList) return;
+  lastList = here;
+  staleSig = viewSig();
+  staleUntil = Date.now() + 3000;
+}
+
+let rescan: () => void = () => {};
+let rescanTimer: ReturnType<typeof setTimeout> | undefined;
+
+function viewIsStale(): boolean {
+  if (staleSig === null) return false;
+  // Read again when the wait runs out, even if nothing on the page changes.
+  clearTimeout(rescanTimer);
+  rescanTimer = setTimeout(() => rescan(), Math.max(0, staleUntil - Date.now()) + 50);
+  if (Date.now() > staleUntil || viewSig() !== staleSig) {
+    staleSig = null;
+    return false;
+  }
+  return true;
+}
+
 function read() {
   syncEmptyPane(prefs.peek().hideEmptyPane);
   const open = emailOpen();
   const rowsVisible = visibleRows().length > 0;
   const key = keyForHash();
+  markNav();
+  const stale = viewIsStale();
   batch(() => {
     if (!open && readerOpen.peek()) railOverride.value = false;
     readerOpen.value = open;
     splitView.value = open && rowsVisible;
     if (activeKey.peek() !== key) dbg('activeKey', activeKey.peek(), '→', key, location.hash);
     activeKey.value = key;
+    if (stale) return; // still the previous list: wait for Gmail
     if (isInboxView() && rowsVisible) {
       const rows = readVisibleRows().map(strip);
       if (JSON.stringify(rows) !== JSON.stringify(inboxRows.value)) inboxRows.value = rows;
@@ -65,15 +108,14 @@ function read() {
       const lc = liveCounts.value;
       if (Object.keys(lc).some((k) => k !== 'home')) liveCounts.value = lc.home ? { home: lc.home } : {};
     } else if (key) {
-      const here = listHash();
       if (rowsVisible) {
-        seenRowsOn = here;
+        seenRowsOn = listHash();
         setLive(key, readVisibleRows());
       } else if (!open && gmailSaysNoResults()) {
         // Gmail found nothing. If this view never showed mail but the inbox
         // has mail with this label, the search form may be wrong: try the
         // other form once. If mail was here and went (archived), it is empty.
-        if (seenRowsOn !== here && inboxCount(key) > 0 && scheduleFallback(key)) return;
+        if (seenRowsOn !== listHash() && inboxCount(key) > 0 && scheduleFallback(key)) return;
         setLive(key, []);
       }
       // Otherwise Gmail is still loading: keep the last counts.
@@ -155,6 +197,7 @@ export function watchGmail(onChange?: () => void): () => void {
       onChange?.();
     });
   };
+  rescan = schedule;
   let observed: Element | null = null;
   const mo = new MutationObserver(schedule);
   const attach = () => {
@@ -167,6 +210,7 @@ export function watchGmail(onChange?: () => void): () => void {
     }
   };
   const onHash = () => {
+    markNav();
     attach();
     schedule();
   };
