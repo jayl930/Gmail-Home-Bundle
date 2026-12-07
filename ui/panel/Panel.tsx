@@ -54,6 +54,7 @@ export function Panel() {
   const listRef = useRef<HTMLDivElement>(null);
   const navTimer = useRef<ReturnType<typeof setTimeout>>();
   const [focused, setFocused] = useState(false);
+  const [sheet, setSheet] = useState(false);
   /*
    * Gmail focuses its cursor row whenever a list renders. While the user is
    * moving through bundles with the keyboard, take focus back, unless they
@@ -161,8 +162,13 @@ export function Panel() {
       case 'Enter':
         handled();
         return enter();
+      case '?':
+        handled();
+        setSheet((v) => !v);
+        return;
       case 'Escape':
         handled();
+        if (sheet) return setSheet(false);
         holdUntil.current = 0;
         return focusGmailList();
       case 'p': {
@@ -213,7 +219,7 @@ export function Panel() {
   return (
     <aside class={`panel ${rail ? 'rail' : ''} ${focused ? 'focused' : ''}`} aria-label="Bundles">
       <header class="head">
-        {!rail && <span class="title">Bundles</span>}
+        {!rail && <span class="title">Inbox</span>}
         {!rail && <RefreshButton />}
         <button
           class="icon"
@@ -303,12 +309,14 @@ export function Panel() {
       {!rail && <Coverage />}
       {!rail && <LabelLogBar />}
       {!rail && (
-        <footer class="hint" aria-hidden="true">
-          <span><kbd>←</kbd>panel</span>
-          <span><kbd>↑</kbd><kbd>↓</kbd>move</span>
-          <span><kbd>→</kbd>open</span>
+        <footer class="foot">
+          <Summary />
+          <button class="keysbtn" title="Keyboard shortcuts (?)" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+            <kbd>?</kbd> keys
+          </button>
         </footer>
       )}
+      {!rail && sheet && <KeySheet onClose={() => setSheet(false)} />}
       {!rail && <ResizeHandle />}
     </aside>
   );
@@ -319,28 +327,23 @@ function BundleRow(props: { b: Bundle; rail: boolean; leaving?: boolean; active:
   const count = b.kind === 'home' && !b.total ? '' : b.done ? '✓' : String(b.total);
   const cls = ['bun', b.kind, props.leaving && 'leaving', active && 'on', cursor && 'cur', b.done && 'done', b.unread > 0 && 'unread'].filter(Boolean).join(' ');
   const swatch = b.color ? { '--sw': b.color } : undefined;
+  const full = b.parent ? `${b.parent}/${b.name}` : b.name;
+  const tip = `${full}${b.total ? `: ${b.total}${b.unread ? `, ${b.unread} unread` : ''}` : ''}`;
   if (rail) {
     return (
-      <div id={`gb-${b.key}`} data-key={b.key} role="option" aria-selected={active} class={cls} title={`${b.name}${b.total ? ` · ${b.total}` : ''}`} onClick={props.onClick}>
+      <div id={`gb-${b.key}`} data-key={b.key} role="option" aria-selected={active} class={cls} title={tip} onClick={props.onClick}>
         <span class="chip" style={swatch}>
           {b.kind === 'home' ? <HomeIcon /> : railLetters(b.name)}
         </span>
-        {!b.done && b.total > 0 && <i class="badge">{b.total > 99 ? '99+' : b.total}</i>}
       </div>
     );
   }
   return (
-    <div id={`gb-${b.key}`} data-key={b.key} role="option" aria-selected={active} class={cls} onClick={props.onClick}>
-      <span class="n">
-        {b.kind === 'home' ? <HomeIcon /> : <span class="dot" style={swatch} aria-hidden="true" />}
-        {b.important > 0 && <i class="imp" title={`${b.important} important unread`} />}
-        <span class="name">
-          {b.parent && <span class="parent">{b.parent.split('/').pop()} / </span>}
-          {b.name}
-        </span>
-      </span>
-      <span class="c">{count}</span>
-      {b.senders.length > 0 && <span class="s">{b.done ? 'All clear' : b.senders.join(', ')}</span>}
+    <div id={`gb-${b.key}`} data-key={b.key} role="option" aria-selected={active} class={cls} title={tip} onClick={props.onClick}>
+      {b.kind === 'home' ? <HomeIcon /> : <span class="sq" style={swatch} aria-hidden="true" />}
+      <span class="name">{b.name}</span>
+      {b.unread > 0 && !b.done && <i class="new" aria-label={`${b.unread} unread`} />}
+      <span class="fill" />
       {b.kind === 'label' && (
         <button
           class={`pin ${b.pinned ? 'is' : ''}`}
@@ -353,12 +356,43 @@ function BundleRow(props: { b: Bundle; rail: boolean; leaving?: boolean; active:
           }}
         >
           {/* Lucide "pin" (ISC): outline to pin, filled when pinned. */}
-          <svg viewBox="0 0 24 24" width="14" height="14" fill={b.pinned ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill={b.pinned ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 17v5" />
             <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
           </svg>
         </button>
       )}
+      <span class="c">{count}</span>
+    </div>
+  );
+}
+
+/** "9 unread in 56": Gmail's own unread count when it shows one, else ours. */
+function Summary() {
+  const rows = inboxRows.value;
+  const unread = inboxUnread.value ?? rows.filter((r) => r.unread).length;
+  const total = inboxTotal.value?.total ?? rows.length;
+  if (!total && !inboxSeenAt.value) return <span />;
+  return <span class="sum">{unread ? `${unread} unread in ${total}` : `${total} in inbox`}</span>;
+}
+
+function KeySheet({ onClose }: { onClose: () => void }) {
+  const k = (...keys: string[]) => keys.map((x) => <kbd key={x}>{x}</kbd>);
+  return (
+    <div class="sheet" role="dialog" aria-label="Keyboard shortcuts" onClick={onClose}>
+      <h2>Keyboard</h2>
+      <dl>
+        <dt>Bundles panel</dt><dd>{k('←')}</dd>
+        <dt>Next, previous</dt><dd>{k('↑', '↓')}</dd>
+        <dt>Open</dt><dd>{k('→')}</dd>
+        <dt>Collapse panel</dt><dd>{k('\\')}</dd>
+        <dt>Archive bundle</dt><dd>{k('⇧E')}</dd>
+        <dt>Trash bundle</dt><dd>{k('⇧D')}</dd>
+        <dt>Pin</dt><dd>{k('p')}</dd>
+        <dt>Refresh</dt><dd>{k('r')}</dd>
+        <dt>Read whole inbox</dt><dd>{k('⇧S')}</dd>
+      </dl>
+      <div class="close">Esc or ? closes</div>
     </div>
   );
 }

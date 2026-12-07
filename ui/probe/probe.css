@@ -59,3 +59,8 @@
 .card footer { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .card footer span { color: var(--ink-3); font-size: 12px; }
 .card .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 600; white-space: nowrap; }
+
+/* Dev pill: invisible unless hovered or gb-debug is on (still clickable by script). */
+.pill { opacity: 0; transition: opacity 160ms ease; }
+.pill:hover, .pill:focus-visible { opacity: 1; }
+:host([data-debug]) .pill { opacity: 1; }

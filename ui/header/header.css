@@ -1,0 +1,34 @@
+@import "../tokens.css";
+
+:host([data-gb-header]) { display: block !important; }
+* { box-sizing: border-box; }
+.bh {
+  display: flex; align-items: flex-end; gap: 10px;
+  padding: 18px 20px 10px 24px;
+  font: 14px/1.35 var(--font); color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  animation: bh-in 160ms var(--ease);
+}
+@keyframes bh-in { from { opacity: 0; } }
+.bh-main { flex: 1; min-width: 0; }
+.bh-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bh-sq { width: 12px; height: 12px; border-radius: 3px; flex: none; background: var(--sw, var(--ink-3)); }
+.bh-home { color: var(--ink-2); flex: none; }
+h1 {
+  margin: 0; font: 600 22px/1.2 var(--font); letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bh-sub { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.bh-acts { display: flex; gap: 8px; flex: none; }
+.bh-btn {
+  height: 32px; padding: 0 12px 0 14px; border-radius: 16px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  font: 500 13px var(--font); display: flex; align-items: center; gap: 8px; cursor: pointer;
+  transition: background var(--t) var(--ease);
+}
+.bh-btn:hover { background: var(--bg-hover); }
+.bh-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+kbd {
+  font: 600 10.5px/1 var(--font-num); border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; padding: 2px 4px; background: var(--bg); color: var(--ink-2);
+}

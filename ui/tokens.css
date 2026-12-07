@@ -4,8 +4,8 @@
   --font-num: "Google Sans", Roboto, system-ui, sans-serif;
   --bg: #ffffff;
   --bg-sunk: #f6f8fc;
-  --bg-hover: rgba(11, 87, 208, 0.06);
-  --bg-sel: #d3e3fd;
+  --bg-hover: #f1f3f4;
+  --bg-sel: #e8f0fe;
   --ink: #1f1f1f;
   --ink-2: #444746;
   --ink-3: #747775;
@@ -29,8 +29,8 @@
 :host([data-theme="dark"]) {
   --bg: #1f1f1f;
   --bg-sunk: #121212;
-  --bg-hover: rgba(168, 199, 250, 0.08);
-  --bg-sel: #004a77;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-sel: #253247;
   --ink: #e3e3e3;
   --ink-2: #c4c7c5;
   --ink-3: #8e918f;

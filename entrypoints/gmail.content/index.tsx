@@ -5,13 +5,16 @@ import { Panel } from '../../ui/panel/Panel';
 import { gmailIsDark } from '../../lib/gmail-dom/theme';
 import { findSlot, nudgeGmailLayout } from '../../lib/gmail-dom/layout';
 import { installPageStyle } from '../../lib/gmail-dom/reader';
+import { IN_BUNDLE, SKIN, installSkin, listCard, setBodyClass, setBundleLabel, toolbarAnchor } from '../../lib/gmail-dom/skin';
+import { BundleHeader } from '../../ui/header/BundleHeader';
 import { watchGmail } from '../../lib/gmail-dom/watch';
 import { installKeyLayer } from '../../lib/keys/controller';
 import { accountKey, loadAndPersist } from '../../lib/persist';
 import { persistLabelLog } from '../../lib/labelLog';
-import { dark, prefs, railMode, togglePanel } from '../../lib/state';
+import { activeKey, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel } from '../../lib/state';
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
+import '../../ui/header/header.css';
 
 const RAIL_W = 64;
 const TOGGLE_KEY = '\\';
@@ -90,7 +93,14 @@ export default defineContentScript({
         s.setProperty('align-self', 'stretch');
         s.setProperty('display', 'block');
         s.setProperty('position', 'relative');
+        // One surface with Gmail's list card: its colour, its bottom margin, our left rounding.
+        const card = listCard();
+        const cs = card ? getComputedStyle(card) : null;
+        s.setProperty('background', cs?.backgroundColor || 'transparent');
+        s.setProperty('margin-bottom', cs?.marginBottom || '0px');
+        s.setProperty('border-radius', '16px 0 0 16px');
       }
+      setBodyClass(SKIN, !overlay);
     };
     effect(layout);
     effect(() => {
@@ -102,10 +112,51 @@ export default defineContentScript({
     ctx.addEventListener(window, 'resize', layout);
 
     installPageStyle();
+    installSkin();
+
+    /* ---------- bundle header above Gmail's list ---------- */
+    const hdrHost = document.createElement('div');
+    hdrHost.className = 'gmail-bundles-header-slot';
+    document.body.append(hdrHost);
+    const header = await createShadowRootUi(ctx, {
+      name: 'gmail-bundles-header',
+      position: 'inline',
+      anchor: hdrHost,
+      append: 'first',
+      onMount(container, _shadow, h) {
+        h.dataset.gbHeader = '';
+        render(<BundleHeader />, container);
+        return container;
+      },
+      onRemove(container) {
+        if (container) render(null, container);
+      },
+    });
+    header.mount();
+    const placeHeader = () => {
+      const bar = toolbarAnchor();
+      const show = !!bar && activeKey.peek() !== null && !(readerOpen.peek() && !splitView.peek());
+      hdrHost.style.display = show ? 'block' : 'none';
+      if (bar && hdrHost.nextElementSibling !== bar) bar.parentElement?.insertBefore(hdrHost, bar);
+    };
+    effect(() => {
+      const key = activeKey.value;
+      const b = key ? bundles.value.find((x) => x.key === key) : undefined;
+      // Full-view email: Gmail reuses the toolbar block, so leave its page alone.
+      const fullEmail = readerOpen.value && !splitView.value;
+      setBodyClass(IN_BUNDLE, !!b && !fullEmail);
+      setBundleLabel(b?.kind === 'label' ? (b.label ?? null) : null);
+      placeHeader();
+    });
+    effect(() => {
+      header.shadowHost.dataset.theme = dark.value ? 'dark' : 'light';
+    });
+    ctx.setInterval(placeHeader, 700);
     const stopWatch = watchGmail(() => {
       const d = gmailIsDark();
       if (d !== dark.value) dark.value = d;
       if (!host.isConnected) place();
+      placeHeader();
     });
     ctx.onInvalidated(stopWatch);
 
@@ -125,6 +176,8 @@ export default defineContentScript({
       onMount(container, _shadow, h) {
         h.dataset.gbHost = '';
         h.dataset.theme = gmailIsDark() ? 'dark' : 'light';
+        // Dev only: the pill stays in the page (the install loop clicks its Reload) but shows only on hover or in debug.
+        if (localStorage.getItem('gb-debug') === '1') h.dataset.debug = '';
         render(<ProbeCard />, container);
         return container;
       },
