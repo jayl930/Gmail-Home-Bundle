@@ -70,9 +70,9 @@ export function syncEmptyPane(enabled: boolean, hold = false): boolean {
  * (seen 2026-12-07: 70ms gap). So an email that was showing counts as still
  * open for a short grace, and for longer right after a row was picked.
  */
-const CLOSE_GRACE = 250;
+const CLOSE_GRACE = 150;
 const PICK_GRACE = 1500;
-let lastOpenAt = 0;
+let emptySince: number | null = null;
 let pickAt = -Infinity;
 let holdTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -89,12 +89,19 @@ export function holdReader(raw: boolean, wasOpen: boolean, wake: () => void): { 
   const now = performance.now();
   clearTimeout(holdTimer);
   if (raw) {
-    lastOpenAt = now;
+    emptySince = null;
     return { open: true, held: false };
   }
-  if (!wasOpen || !splitPane()) return { open: false, held: false };
-  const until = Math.max(lastOpenAt + CLOSE_GRACE, pickAt + PICK_GRACE);
-  if (now >= until) return { open: false, held: false };
+  if (!wasOpen || !splitPane()) {
+    emptySince = null;
+    return { open: false, held: false };
+  }
+  emptySince ??= now;
+  const until = Math.max(emptySince + CLOSE_GRACE, pickAt + PICK_GRACE);
+  if (now >= until) {
+    emptySince = null;
+    return { open: false, held: false };
+  }
   holdTimer = setTimeout(wake, until - now + 30);
   return { open: true, held: true };
 }
@@ -105,6 +112,8 @@ export function watchPicks(): () => void {
     if (e.button === 0 && (e.target as Element | null)?.closest?.('div[role="main"] tr.zA')) notePick();
   };
   const onKey = (e: KeyboardEvent) => {
+    // Closing or archiving on purpose: no reason to wait for another email.
+    if (['Escape', 'ArrowLeft', 'u', 'e', 'E', '#', 'd', 'D'].includes(e.key)) pickAt = -Infinity;
     if ((e.key === 'Enter' || e.key === 'o' || e.key === 'ArrowRight') && (document.activeElement as Element | null)?.closest?.('tr.zA')) notePick();
   };
   window.addEventListener('mousedown', onDown, true);
