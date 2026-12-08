@@ -126,6 +126,20 @@ export function captureSoon(hash: string, search: boolean) {
 }
 
 /** Thread ids the bundle should show, newest first, from what we know now. */
+/**
+ * Mail that came in since the inbox was last on screen has no clone yet, but
+ * Gmail keeps the inbox's rows in the page (hidden) while a search shows.
+ */
+function fromPage(id: string): HTMLElement | undefined {
+  for (const r of document.querySelectorAll<HTMLElement>('div[role="main"]:not(#gb-snap) tr.zA')) {
+    if (rowId(r) !== id || r.classList.contains('gbh-row')) continue;
+    const c = cloneRow(r);
+    fromInbox.set(id, c);
+    return c;
+  }
+  return undefined;
+}
+
 /** Newest first, by the full date in each row's date cell; as given if any date won't parse. */
 function byDate(rows: HTMLElement[]): HTMLElement[] {
   const at = rows.map((r) => Date.parse([...r.querySelectorAll<HTMLElement>('td.xW span[title]')][0]?.title ?? ''));
@@ -213,7 +227,7 @@ export function showSnapshot(key: string, hash: string, opts: { rise?: boolean }
   if (!main) return false;
   const all = idsFor(key, hash);
   const ids = all.slice(0, MAX_ROWS);
-  let rows = ids.map((id) => (key === HOME_KEY && homeSectionsOn() ? fromHome.get(id) : fromSearch.get(id) ?? fromInbox.get(id))).filter((r): r is HTMLElement => !!r);
+  let rows = ids.map((id) => (key === HOME_KEY && homeSectionsOn() ? fromHome.get(id) : fromSearch.get(id) ?? fromInbox.get(id) ?? fromPage(id))).filter((r): r is HTMLElement => !!r);
   // Missing clones would show a list that jumps on swap; better none at all.
   if (!rows.length || rows.length < ids.length) {
     dbg('snapshot: ids', ids.length, 'clones', rows.length, 'missing', ids.filter((id) => !fromSearch.get(id) && !fromInbox.get(id)), 'inbox clones', fromInbox.size);
