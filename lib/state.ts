@@ -16,6 +16,12 @@ export interface UiPrefs {
   hideEmptyPane: boolean;
   /** Mark an email read as soon as it opens in the split pane (Gmail waits ~3s). */
   markReadOnOpen?: boolean;
+  /** Shortcuts turned off on the options page (ids from lib/keys/catalog). */
+  keysOff?: string[];
+  /** Record manual label changes. Default true. */
+  logOn?: boolean;
+  /** Keep at most this many label changes. Default 3000. */
+  logMax?: number;
 }
 
 export const DEFAULT_PREFS: UiPrefs = { width: 264, collapsed: false, autoCollapse: true, autoAdvance: true, hideEmptyPane: true };
