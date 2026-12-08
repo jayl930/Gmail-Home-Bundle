@@ -83,7 +83,9 @@ function markNav(to = location.hash) {
   lastList = here;
   const key = keyForHash(to);
   // Home in sections orders its rows itself: a date-ordered snapshot would jump.
-  if (key && showSnapshot(key, here)) pollWhileSnapshot();
+  if (key && showSnapshot(key, here)) dbg('snapshot for', key);
+  else if (key) dbg('no snapshot for', key);
+  pollAfterNav();
   seenInView.clear();
   staleSig = viewSig();
   staleUntil = Date.now() + 3000;
@@ -91,15 +93,22 @@ function markNav(to = location.hash) {
 
 let rescan: () => void = () => {};
 
+let snapPoll: ReturnType<typeof setInterval> | undefined;
+let navReady = false;
 /*
  * Gmail sometimes brings back a list it drew before without any change our
- * observer sees, so a snapshot could sit there until the 3s stale timeout.
- * While one is up, look every 40ms.
+ * observer sees, so a snapshot could sit there until the 3s stale timeout,
+ * and Home's sections came a beat after its rows (2026-12-08). After every
+ * navigation, look every 40ms until the new list is in (or 4s pass).
  */
-let snapPoll: ReturnType<typeof setInterval> | undefined;
-function pollWhileSnapshot() {
+function pollAfterNav() {
   clearInterval(snapPoll);
-  snapPoll = setInterval(() => (snapshotUp() ? rescan() : clearInterval(snapPoll)), 40);
+  navReady = false;
+  const end = Date.now() + 4000;
+  snapPoll = setInterval(() => {
+    if ((navReady && !snapshotUp()) || Date.now() > end) return clearInterval(snapPoll);
+    rescan();
+  }, 40);
 }
 let rescanTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -167,6 +176,7 @@ function read() {
   });
   syncHome();
   const ready = !stale && (rowsVisible || open || gmailSaysNoResults());
+  if (ready) navReady = true;
   checkSwap(ready);
   if (ready && rowsVisible && !open) {
     if (key) noteFrame();
