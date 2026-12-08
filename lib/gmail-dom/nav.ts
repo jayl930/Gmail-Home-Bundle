@@ -49,8 +49,44 @@ export function setBeforeGo(fn: ((hash: string) => void) | null) {
   beforeGo = fn;
 }
 
+/*
+ * Gmail's "Some messages in Trash or Spam match your search. View messages"
+ * (td.TC span.ahf, verified 2026-12-08) reruns the search WITH Trash and
+ * Spam but leaves the URL hash as it was. Going to the same hash then does
+ * nothing, and Gmail's own Refresh keeps the widened results, so the view
+ * looked stuck. Remember which list was widened; it ends at the next hash
+ * change.
+ */
+let widenedList: string | null = null;
+
+/** The list on screen is Gmail's Trash-and-Spam rerun of its search. */
+export function listWidened(h: string = location.hash): boolean {
+  return widenedList !== null && widenedList === h.replace(/\+$/, '');
+}
+
+export function noteWidened(h: string = location.hash): void {
+  widenedList = h.replace(/\+$/, '');
+}
+
+export function clearWidened(): void {
+  widenedList = null;
+}
+
+/**
+ * The same search, spelled differently (a trailing space, '+'). Gmail treats
+ * it as a new search and runs it normally, without Trash and Spam
+ * (verified live 2026-12-08).
+ */
+export function respell(hash: string): string {
+  return hash.endsWith('+') ? hash.replace(/\++$/, '') : hash + '+';
+}
+
 export function go(hash: string): void {
-  if (location.hash === hash) return;
+  if (location.hash === hash || location.hash === respell(hash)) {
+    if (!listWidened()) return;
+    hash = respell(location.hash);
+  }
+  widenedList = null;
   beforeGo?.(hash);
   location.hash = hash;
 }

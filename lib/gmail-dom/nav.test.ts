@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bundleQuery, subjectTerm } from './nav';
+import { respell } from './nav';
 
 describe('bundleQuery', () => {
   it('uses Gmail hyphen form', () => {
@@ -10,5 +11,12 @@ describe('bundleQuery', () => {
   });
   it('quotes subjects safely', () => {
     expect(subjectTerm('  a  "b"  ')).toBe('subject:"a b"');
+  });
+});
+
+describe('respell (rerun a search Gmail widened to Trash and Spam)', () => {
+  it('toggles one trailing +', () => {
+    expect(respell('#search/is%3Astarred')).toBe('#search/is%3Astarred+');
+    expect(respell('#search/is%3Astarred+')).toBe('#search/is%3Astarred');
   });
 });
