@@ -70,6 +70,5 @@ export function isVisible(el: Element): boolean {
 /** Thread rows of the list Gmail is showing now (Gmail keeps hidden lists around). */
 export function visibleRows(): HTMLElement[] {
   // Not our snapshot's copies of Gmail's rows (lib/gmail-dom/snapshot).
-  // Rows of a collapsed Home section (lib/home/view) are hidden but still on screen's list.
-  return qa('row').filter((r) => (isVisible(r) || r.classList.contains('gbh-cap')) && !r.closest('#gb-snap')) as HTMLElement[];
+  return qa('row').filter((r) => isVisible(r) && !r.closest('#gb-snap')) as HTMLElement[];
 }
