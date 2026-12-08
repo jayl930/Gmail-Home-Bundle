@@ -74,7 +74,7 @@ export function installSkin() {
   st.id = STYLE_ID;
   st.textContent = `
 body.${IN_BUNDLE} div[role="main"] .G-atb .G6 { display: none !important; }
-body.${IN_BUNDLE} div[role="main"] .G-atb { height: auto !important; padding-top: 2px !important; padding-bottom: 6px !important; }
+body.${IN_BUNDLE} div[role="main"] .G-atb { height: auto !important; padding-top: 2px !important; padding-bottom: 16px !important; } /* air between the pager pill and the first row (Jay, 2026-12-08) */
 body.${IN_BUNDLE} div[role="main"] tr.zA div.ar.as:has(> .at[title="Inbox"]) { display: none !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA .brd { display: none !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA:has(.brd) .bog::after {
