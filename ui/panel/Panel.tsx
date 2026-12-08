@@ -5,7 +5,7 @@ import type { Bundle } from '../../lib/bundles/group';
 import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
-import { refreshBundles, scanInbox } from '../../lib/keys/inboxScan';
+import { refreshBundles } from '../../lib/keys/inboxScan';
 import { KEYS, keyOn } from '../../lib/keys/catalog';
 import { accountKey } from '../../lib/persist';
 import { dbg } from '../../lib/debug';
@@ -203,12 +203,9 @@ export function Panel() {
         if (keyOn('refresh')) void refreshBundles();
         return;
       case 'S':
-        handled();
-        if (keyOn('scan')) void scanInbox();
-        return;
       case 's':
+        // Gmail would star its own cursor row while the user looks at the panel.
         handled();
-        if (e.shiftKey && keyOn('scan')) void scanInbox(); // CDP sends 's' with Shift
         return;
       case 'x':
       case '#':
@@ -447,21 +444,18 @@ function ResizeHandle() {
 
 /*
  * Counts come from the inbox pages the panel has read. When that is not
- * the whole inbox, say so, and offer the scan (and Gmail's larger page).
+ * the whole inbox, say so: Refresh reads every page (and Gmail's larger
+ * page makes that quicker).
  */
 function Coverage() {
   const t = inboxTotal.value;
   const seen = inboxRows.value.length;
-  if (!t || (t.total !== null && t.total <= seen)) return null;
-  const busy = scanning.value;
+  if (!t || (t.total !== null && t.total <= seen) || scanning.value) return null;
   return (
     <div class="coverage">
       <span>
-        Counting {seen} of {t.total ?? 'many'} inbox emails
+        Counting {seen} of {t.total ?? 'many'} inbox emails. Refresh to count all.
       </span>
-      <button class="pillbtn small" disabled={busy} title="Read every inbox page (Shift+S in the panel)" onClick={() => void scanInbox()}>
-        {busy ? 'Scanning…' : 'Scan all'}
-      </button>
       {t.pageSize < 100 && (
         <a class="tip" href="#settings/general" title="Gmail Settings → General → Maximum page size">
           Tip: set Gmail's page size to 100
@@ -472,7 +466,9 @@ function Coverage() {
 }
 
 /*
- * Refresh: ask Gmail for new mail and re-read the whole inbox. A dot shows
+ * Refresh: ask Gmail for new mail and re-read the whole inbox, every page
+ * of it when there is more than one (this used to be a separate "Scan
+ * all", merged in per Jay 2026-12-08). A dot shows
  * when Gmail's own unread count is higher than what the panel has seen.
  */
 function RefreshButton() {
