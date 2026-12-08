@@ -233,7 +233,11 @@ export function showSnapshot(key: string, hash: string, opts: { rise?: boolean }
       tbody = document.createElement('tbody');
       c.append(tbody);
       // Home as sections (lib/home/view): its cards are drawn by CSS that also matches #gb-snap.gbh-snap.
+      // The table is copied from the list on screen now, so set Home's inset here
+      // too, or the cards start 16px wide and jump in when the real rows swap.
+      c.classList.remove('gbh-table');
       if (rows.some((r) => r.classList.contains('gbh-row'))) {
+        c.classList.add('gbh-table');
         tbody.classList.add('gbh-tbody');
         root.classList.add('gbh-snap');
       }
