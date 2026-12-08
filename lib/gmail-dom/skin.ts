@@ -116,5 +116,5 @@ export function listCard(): HTMLElement | null {
 /** Where the bundle header goes: Gmail's visible toolbar block in the main area. */
 export function toolbarAnchor(): HTMLElement | null {
   const bars = [...document.querySelectorAll<HTMLElement>('div[role="main"] .G-atb')];
-  return bars.find((b) => b.offsetParent !== null) ?? null;
+  return bars.find((b) => b.offsetParent !== null && !b.closest('#gb-snap-tb')) ?? null;
 }

@@ -192,7 +192,11 @@ export function Panel() {
         if (!b || b.kind === 'home') return;
         // Keep the keyboard here while Gmail re-renders, then follow to the next bundle.
         holdUntil.current = Date.now() + 8000;
-        void (e.key.toLowerCase() === 'd' ? deleteBundle(b) : archiveBundle(b)).then((r) => {
+        // Move to the next bundle as soon as Gmail has taken the key, not when its list has loaded.
+        const onNext = (n: { key: string } | null) => {
+          if (n) cursor.value = n.key;
+        };
+        void (e.key.toLowerCase() === 'd' ? deleteBundle(b, { onNext }) : archiveBundle(b, { onNext })).then((r) => {
           if (r?.next) cursor.value = r.next.key;
           holdUntil.current = Date.now() + 2500;
         });

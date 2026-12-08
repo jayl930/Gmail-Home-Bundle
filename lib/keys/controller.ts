@@ -16,6 +16,7 @@ import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
 import { archiveBundle, deleteBundle } from './bundleArchive';
+import { onSwap, snapshotUp } from '../gmail-dom/snapshot';
 import { fillLabel } from './relabel';
 import { setOnMissed } from '../gmail-dom/watch';
 import { restoreDropped } from '../gmail-dom/watch';
@@ -332,6 +333,44 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     claim('scroll email');
     scrollReader(s, e.key === 'ArrowDown' ? SCROLL_STEP : -SCROLL_STEP, e.repeat);
   };
+  /*
+   * While a snapshot stands in for Gmail's list, the list isn't there yet:
+   * keys that act on it are held, and replayed once the real rows are in.
+   */
+  const HOLD = new Set(['ArrowUp', 'ArrowDown', 'ArrowRight', 'Enter', 'j', 'k', 'o', 'x', 'e', 's', '#', 'E', 'D']);
+  const held: { key: string; code: string; keyCode: number; shift: boolean }[] = [];
+  const onHold = (e: KeyboardEvent) => {
+    if (!snapshotUp() || !e.isTrusted || !HOLD.has(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isTypingTarget(e)) return;
+    if (e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.gbHost !== undefined)) return; // our panel's own keys
+    if ((e.key === 'D' || e.key === 'E') && !e.shiftKey) return;
+    seen.add(e);
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (held.length < 8) held.push({ key: e.key, code: e.code, keyCode: e.keyCode, shift: e.shiftKey });
+    dbg('key', e.key, '→ held until the list loads');
+  };
+  const replay = () => {
+    const keys = held.splice(0);
+    if (keys.length) dbg('replaying held keys', keys.map((k) => k.key).join(' '));
+    for (const k of keys) {
+      if (k.key === 'E' || k.key === 'D') {
+        const b = bundles.peek().find((x) => x.key === activeKey.peek());
+        if (b && b.kind !== 'home' && keyOn(k.key === 'D' ? 'trashBundle' : 'archiveBundle')) void (k.key === 'D' ? deleteBundle(b) : archiveBundle(b));
+        return; // anything after it belongs to the next bundle
+      }
+      if (!visibleRows().length) return;
+      if (k.key === 'ArrowDown') sendPageKey('j', 'KeyJ', 74, false, 'body');
+      else if (k.key === 'ArrowUp') sendPageKey('k', 'KeyK', 75, false, 'body');
+      else if (k.key === 'ArrowRight' || k.key === 'Enter') {
+        sendPageKey('o', 'KeyO', 79, false, 'body');
+        afterOpen();
+        return; // the email is opening: later keys were meant for the list
+      } else sendPageKey(k.key, k.code, k.keyCode, k.shift, 'body');
+    }
+  };
+  const offSwap = onSwap(() => setTimeout(replay, 0));
+  window.addEventListener('keydown', onHold, true);
   window.addEventListener('keydown', onCapture, true);
 
   // Gmail's Undo: z, or the Undo link in its toast.
@@ -350,6 +389,8 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
   document.addEventListener('keydown', onKey, false);
   window.addEventListener('keydown', onKey, false);
   return () => {
+    offSwap();
+    window.removeEventListener('keydown', onHold, true);
     window.removeEventListener('keydown', onCapture, true);
     window.removeEventListener('keydown', onUndoKey, true);
     document.removeEventListener('click', onUndoClick, true);

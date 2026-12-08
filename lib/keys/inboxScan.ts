@@ -9,7 +9,8 @@ import { go } from '../gmail-dom/nav';
 import { visibleRows } from '../gmail-dom/selectors';
 import { isInboxView, listHash, listLoading } from '../gmail-dom/watch';
 import { inboxTotal, scanning } from '../state';
-import { rowsIn, rowsOut, setNoteText, showNote, until, wait } from './bundleArchive';
+import { endHandOff, handOffToSnapshot, rowsIn, rowsOut, setNoteText, showNote, until, wait } from './bundleArchive';
+import { snapshotUp } from '../gmail-dom/snapshot';
 import { dbg } from '../debug';
 
 const MAX_PAGES = 20;
@@ -28,6 +29,26 @@ function clickGmailRefresh(): boolean {
   return true;
 }
 
+/**
+ * Watches for Gmail's next server answer: a /sync/ request that starts
+ * after now and completes. The page's resource timeline is shared with
+ * content scripts, so no hooks into Gmail are needed.
+ */
+function syncAnswered() {
+  const t0 = performance.now();
+  let done = false;
+  let po: PerformanceObserver | null = null;
+  try {
+    po = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (e.startTime >= t0 - 5 && /\/sync\//.test(e.name)) done = true;
+    });
+    po.observe({ type: 'resource' });
+  } catch {
+    done = false;
+  }
+  return { done: () => done, stop: () => po?.disconnect() };
+}
+
 const listSig = () => visibleRows().map((r) => r.querySelector('[data-thread-id]')?.getAttribute('data-thread-id') + (r.classList.contains('zE') ? 'u' : '')).join('|');
 
 /**
@@ -39,6 +60,7 @@ export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<numbe
   scanning.value = true;
   const back = location.hash || '#inbox';
   let hidden = false;
+  let handedOff = false;
   const hide = async (text: string) => {
     if (hidden) return setNoteText(text);
     hidden = true;
@@ -53,13 +75,17 @@ export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<numbe
     }
     if (opts.refresh) {
       const before = listSig();
+      const answered = syncAnswered();
       if (clickGmailRefresh()) {
-        // Gmail asks the server and redraws the list if anything changed.
-        await until(() => listSig() !== before, 2500);
-        await wait(300);
+        // Gmail asks the server (/sync/…, ~0.4s) and redraws the list if
+        // anything changed. Stop waiting once it has answered, rather than
+        // waiting out a fixed time for a change that may never come.
+        await until(() => listSig() !== before || answered.done(), 2500);
+        answered.stop();
+        if (listSig() === before) await until(() => listSig() !== before, 120);
       }
     }
-    await wait(150); // let the panel read page 1 and Gmail's pager
+    await wait(60); // let the panel read page 1 and Gmail's pager
     const t = inboxTotal.peek();
     const size = t?.pageSize ?? 50;
     const pages = t?.total != null ? Math.min(MAX_PAGES, Math.ceil(t.total / size)) : MAX_PAGES;
@@ -79,11 +105,17 @@ export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<numbe
     dbg('scan: read pages', read, opts.refresh ? '(refresh)' : '');
     if (location.hash !== back) {
       go(back);
+      // The list we left shows again at once from its snapshot.
+      if (hidden && snapshotUp()) {
+        handOffToSnapshot();
+        handedOff = true;
+      }
       await until(() => location.hash === back && !listLoading() && visibleRows().length > 0, 6000);
     }
     return read;
   } finally {
-    if (hidden) rowsIn();
+    if (handedOff) endHandOff();
+    else if (hidden) rowsIn();
     scanning.value = false;
   }
 }
