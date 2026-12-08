@@ -49,14 +49,77 @@ export function installPageStyle() {
 }
 
 /** Toggle the empty-pane class on Gmail's split row. Returns whether the pane is hidden. */
-export function syncEmptyPane(enabled: boolean): boolean {
+export function syncEmptyPane(enabled: boolean, hold = false): boolean {
   const pane = document.querySelector<HTMLElement>(`div[role="main"] ${SPLIT_PANE}`);
   const row = pane?.parentElement;
   if (!pane || !row) return false;
-  const empty = enabled && !pane.querySelector(SUBJECT);
+  const empty = enabled && !hold && !pane.querySelector(SUBJECT);
   if (row.classList.contains(PANE_EMPTY_CLASS) !== empty) {
     row.classList.toggle(PANE_EMPTY_CLASS, empty);
     nudgeGmailLayout();
   }
   return empty;
+}
+
+/*
+ * Switching emails in the right split: Gmail empties the pane for a moment
+ * (longer when it has to fetch the email, so mostly for unread mail) before
+ * the next one shows. Read literally, that is "reader closed": the pane got
+ * hidden, the list went full width and the panel came out of its rail, then
+ * all of it went back a moment later, which looked like a blink
+ * (seen 2026-12-07: 70ms gap). So an email that was showing counts as still
+ * open for a short grace, and for longer right after a row was picked.
+ */
+const CLOSE_GRACE = 150;
+const PICK_GRACE = 1500;
+let emptySince: number | null = null;
+let pickAt = -Infinity;
+let holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** A row was clicked or opened with a key: an email is on its way. */
+export function notePick() {
+  pickAt = performance.now();
+}
+
+/**
+ * Whether the reader should count as open. `raw` is what the page shows now,
+ * `wasOpen` what we showed last. Calls `wake` when a hold runs out.
+ */
+export function holdReader(raw: boolean, wasOpen: boolean, wake: () => void): { open: boolean; held: boolean } {
+  const now = performance.now();
+  clearTimeout(holdTimer);
+  if (raw) {
+    emptySince = null;
+    return { open: true, held: false };
+  }
+  if (!wasOpen || !splitPane()) {
+    emptySince = null;
+    return { open: false, held: false };
+  }
+  emptySince ??= now;
+  const until = Math.max(emptySince + CLOSE_GRACE, pickAt + PICK_GRACE);
+  if (now >= until) {
+    emptySince = null;
+    return { open: false, held: false };
+  }
+  holdTimer = setTimeout(wake, until - now + 30);
+  return { open: true, held: true };
+}
+
+/** Track row picks (mouse, or Enter/o on Gmail's list). Returns a remover. */
+export function watchPicks(): () => void {
+  const onDown = (e: MouseEvent) => {
+    if (e.button === 0 && (e.target as Element | null)?.closest?.('div[role="main"] tr.zA')) notePick();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    // Closing or archiving on purpose: no reason to wait for another email.
+    if (['Escape', 'ArrowLeft', 'u', 'e', 'E', '#', 'd', 'D'].includes(e.key)) pickAt = -Infinity;
+    if ((e.key === 'Enter' || e.key === 'o' || e.key === 'ArrowRight') && (document.activeElement as Element | null)?.closest?.('tr.zA')) notePick();
+  };
+  window.addEventListener('mousedown', onDown, true);
+  window.addEventListener('keydown', onKey, true);
+  return () => {
+    window.removeEventListener('mousedown', onDown, true);
+    window.removeEventListener('keydown', onKey, true);
+  };
 }
