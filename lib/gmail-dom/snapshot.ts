@@ -39,7 +39,8 @@ const rowId = (r: Element) => r.querySelector('[data-thread-id]')?.getAttribute(
 export function cloneRow(row: HTMLElement): HTMLElement {
   const c = row.cloneNode(true) as HTMLElement;
   // Selection, cursor and hover are state of the moment, not of the row.
-  c.classList.remove('x7', 'btb', 'aqw', 'gb-cursor', 'gb-row-out');
+  c.classList.remove('x7', 'btb', 'aqw', 'gb-cursor');
+  c.removeAttribute('data-gb-out');
   c.removeAttribute('style');
   // A Home row keeps its section place (flex order) and heading positions.
   if (row.classList.contains('gbh-row')) for (const p of ['order', '--gbh-tl', '--gbh-cl']) {

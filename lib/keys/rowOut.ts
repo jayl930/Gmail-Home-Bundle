@@ -7,7 +7,9 @@
  */
 import { dbg } from '../debug';
 
-const OUT = 'gb-row-out';
+// Attributes, not classes: Gmail rewrites a row's className when it ticks it.
+const OUT = 'data-gb-out';
+const CLOSE_ATTR = 'data-gb-close';
 const STYLE_ID = 'gmail-bundles-rowout-style';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FADE = 170;
@@ -17,13 +19,13 @@ function installStyle() {
   if (document.getElementById(STYLE_ID)) return;
   const st = document.createElement('style');
   st.id = STYLE_ID;
-  const R = `div[role="main"]:not(#gb-snap) tr.zA.${OUT}`;
+  const R = `div[role="main"]:not(#gb-snap) tr.zA[${OUT}]`;
   st.textContent = `
 ${R} { opacity: 0 !important; transform: translateX(32px); pointer-events: none;
   transition: opacity 160ms ease, transform 240ms cubic-bezier(.3,0,.8,.15) !important; }
 ${R}, ${R} > td, ${R}::after { background: transparent !important; box-shadow: none !important; }
 ${R} [role="checkbox"][aria-checked="true"] { visibility: hidden !important; }
-div[role="main"]:not(#gb-snap) tr.zA.gb-row-close { transition: transform ${CLOSE}ms cubic-bezier(.2,0,0,1) !important; }
+div[role="main"]:not(#gb-snap) tr.zA[${CLOSE_ATTR}] { transition: transform ${CLOSE}ms cubic-bezier(.2,0,0,1) !important; }
 @media (prefers-reduced-motion: reduce) { ${R} { transition: none !important; transform: none; } }`;
   document.head.append(st);
 }
@@ -33,7 +35,7 @@ const pending = new Set<HTMLElement>();
 /** Put rows Gmail kept (Undo, or an action that didn't take) back as they were. */
 export function restoreRows() {
   for (const r of pending) {
-    r.classList.remove(OUT);
+    r.removeAttribute(OUT);
     r.style.removeProperty('display');
   }
   pending.clear();
@@ -45,7 +47,7 @@ export function restoreRows() {
  */
 export function rowOut(row: HTMLElement, act: () => void) {
   installStyle();
-  row.classList.add(OUT);
+  row.setAttribute(OUT, '');
   pending.add(row);
   act();
   const tbody = row.parentElement;
@@ -59,14 +61,14 @@ export function rowOut(row: HTMLElement, act: () => void) {
     );
     const done = () => {
       for (const r of below) {
-        r.classList.remove('gb-row-close');
+        r.removeAttribute(CLOSE_ATTR);
         r.style.removeProperty('transform');
       }
       if (row.isConnected) row.style.setProperty('display', 'none');
     };
     if (reduced() || !below.length) return done();
     for (const r of below) {
-      r.classList.add('gb-row-close');
+      r.setAttribute(CLOSE_ATTR, '');
       r.style.setProperty('transform', `translateY(${-h}px)`);
     }
     setTimeout(done, CLOSE);
@@ -77,7 +79,7 @@ export function rowOut(row: HTMLElement, act: () => void) {
   setTimeout(() => {
     if (row.isConnected && pending.has(row)) {
       dbg('row out: Gmail kept the row, showing it again');
-      row.classList.remove(OUT);
+      row.removeAttribute(OUT);
       row.style.removeProperty('display');
     }
     pending.delete(row);
