@@ -512,6 +512,7 @@ function Log() {
         <p class="empty">{all.length ? 'No changes match.' : 'No label changes yet. Change a mail’s labels in Gmail and it shows up here.'}</p>
       )}
 
+      <div class="narrow">
       <h3>Recording</h3>
       <Switch label="Record label changes" on={p.logOn !== false} onChange={(v) => setPrefs({ logOn: v })} />
       <div class="row">
@@ -547,6 +548,7 @@ function Log() {
         >
           {sure ? `Clear all ${all.length}?` : 'Clear'}
         </button>
+      </div>
       </div>
     </section>
   );
