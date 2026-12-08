@@ -142,8 +142,14 @@ export default defineContentScript({
       },
     });
     header.mount();
+    // Gmail hides, then drops, the old list's container before the new one
+    // has a toolbar to sit on: hold the header where it was until it has.
+    const parking = document.createElement('div');
+    parking.className = 'gmail-bundles-header-parking';
+    parking.style.cssText = 'position:fixed;z-index:4;margin:0;padding:0';
     const placeHeader = () => {
       const bar = toolbarAnchor();
+      if (!bar && hdrHost.parentElement === parking && activeKey.peek() !== null) return; // parked: wait for Gmail's new toolbar
       const show = !!bar && activeKey.peek() !== null && !(readerOpen.peek() && !splitView.peek());
       hdrHost.style.display = show ? 'block' : 'none';
       if (bar && hdrHost.nextElementSibling !== bar) bar.parentElement?.insertBefore(hdrHost, bar);
@@ -163,8 +169,19 @@ export default defineContentScript({
     });
     ctx.setInterval(placeHeader, 700);
     // Follow Gmail's container swap in the same frame: only when the header has dropped out of view.
+    let lastBox: DOMRect | null = null;
     setOnMutation(() => {
-      if (hdrHost.style.display !== 'none' && hdrHost.offsetHeight === 0) placeHeader();
+      if (hdrHost.style.display === 'none') return;
+      if (hdrHost.offsetHeight > 0) {
+        if (hdrHost.parentElement !== parking) lastBox = hdrHost.getBoundingClientRect();
+        return;
+      }
+      if (toolbarAnchor()) return placeHeader();
+      if (lastBox && activeKey.peek() !== null) {
+        Object.assign(parking.style, { left: `${lastBox.left}px`, top: `${lastBox.top}px`, width: `${lastBox.width}px` });
+        if (!parking.isConnected) document.body.append(parking);
+        parking.append(hdrHost);
+      }
     });
     const stopWatch = watchGmail(() => {
       const d = gmailIsDark();
