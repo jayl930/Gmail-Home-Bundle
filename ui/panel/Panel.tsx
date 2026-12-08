@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useSignal, useSignalEffect } from '@preact/signals';
 import type { Bundle } from '../../lib/bundles/group';
 import { go, searchHash } from '../../lib/gmail-dom/nav';
+import { openCompose } from '../../lib/gmail-dom/compose';
 import { focusGmailList } from '../../lib/keys/controller';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
 import { refreshBundles } from '../../lib/keys/inboxScan';
@@ -56,6 +57,7 @@ export function Panel() {
   const navTimer = useRef<ReturnType<typeof setTimeout>>();
   const [focused, setFocused] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [more, setMore] = useState(false);
   /*
    * Gmail focuses its cursor row whenever a list renders. While the user is
    * moving through bundles with the keyboard, take focus back, unless they
@@ -172,6 +174,7 @@ export function Panel() {
       case 'Escape':
         handled();
         if (sheet) return setSheet(false);
+        if (more) return setMore(false);
         holdUntil.current = 0;
         return focusGmailList();
       case 'p': {
@@ -226,6 +229,14 @@ export function Panel() {
     <aside class={`panel ${rail ? 'rail' : ''} ${focused ? 'focused' : ''}`} aria-label="Bundles">
       <header class="head">
         {!rail && <span class="title">Inbox</span>}
+        {!rail && (
+          <button class="icon compose" title="Compose (c)" aria-label="Compose" onClick={() => openCompose()}>
+            {/* Material Symbols "edit" outline (Apache 2.0), as in Gmail's Compose button. */}
+            <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z" />
+            </svg>
+          </button>
+        )}
         {!rail && <RefreshButton />}
         <button
           class="icon"
@@ -316,15 +327,13 @@ export function Panel() {
       {!rail && (
         <footer class="foot">
           <Summary />
-          <button class="keysbtn" title="Keyboard shortcuts (?)" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
-            <kbd>?</kbd> keys
-          </button>
-          <button class="icon gear" title="Settings" aria-label="Settings" onClick={() => openOptions()}>
-            {/* Material Symbols "settings" outline (Apache 2.0), Gmail's own gear. */}
-            <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
-              <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z" />
-            </svg>
-          </button>
+          <MoreButton
+            open={more}
+            onToggle={() => { setSheet(false); setMore(!more); }}
+            onClose={() => setMore(false)}
+            onKeys={() => setSheet(true)}
+            onSettings={() => openOptions()}
+          />
         </footer>
       )}
       {!rail && sheet && <KeySheet onClose={() => setSheet(false)} />}
@@ -379,6 +388,86 @@ function BundleRow(props: { b: Bundle; rail: boolean; leaving?: boolean; active:
 }
 
 /** "9 unread in 56": Gmail's own unread count when it shows one, else ours. */
+/** Gmail's other mail views, which our panel's place in the nav hides. */
+const MORE_VIEWS: { hash: string; name: string; d: string }[] = [
+  { hash: '#sent', name: 'Sent', d: 'M120-160v-640l760 320-760 320Zm80-120 474-200-474-200v140l240 60-240 60v140Zm0 0v-400 400Z' },
+  { hash: '#drafts', name: 'Drafts', d: 'M240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z' },
+  { hash: '#spam', name: 'Spam', d: 'M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm-40-160h80v-240h-80v240ZM330-120 120-330v-300l210-210h300l210 210v300L630-120H330Zm34-80h232l164-164v-232L596-760H364L200-596v232l164 164Zm116-280Z' },
+  { hash: '#trash', name: 'Trash', d: 'M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z' },
+];
+
+/**
+ * ··· in the footer: Sent, Drafts, Spam and Trash (Jay's pick T3), then
+ * Keyboard shortcuts and Settings (footer option B), all on 2026-12-08.
+ */
+function MoreButton(props: { open: boolean; onToggle: () => void; onClose: () => void; onKeys: () => void; onSettings: () => void }) {
+  const { open, onToggle, onClose } = props;
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (wrap.current && !e.composedPath().includes(wrap.current)) onClose();
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', esc, true);
+    return () => {
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('keydown', esc, true);
+    };
+  }, [open]);
+  const here = location.hash.split('?')[0];
+  return (
+    <div class="more" ref={wrap}>
+      <button class={`icon dots ${open ? 'open' : ''}`} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={open} onClick={onToggle}>
+        {/* Material Symbols "more_horiz" (Apache 2.0). */}
+        <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M240-400q-33 0-56.5-23.5T160-480q0-33 23.5-56.5T240-560q33 0 56.5 23.5T320-480q0 33-23.5 56.5T240-400Zm240 0q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm240 0q-33 0-56.5-23.5T640-480q0-33 23.5-56.5T720-560q33 0 56.5 23.5T800-480q0 33-23.5 56.5T720-400Z" />
+        </svg>
+      </button>
+      {open && (
+        <div class="menu" role="menu" aria-label="More">
+          {MORE_VIEWS.map((v) => (
+            <button
+              key={v.hash}
+              role="menuitem"
+              class={`mi ${here === v.hash ? 'on' : ''}`}
+              onClick={() => {
+                onClose();
+                go(v.hash);
+              }}
+            >
+              <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
+                <path d={v.d} />
+              </svg>
+              {v.name}
+            </button>
+          ))}
+          <div class="msep" role="separator" />
+          <button role="menuitem" class="mi" onClick={() => { onClose(); props.onKeys(); }}>
+            {/* Material Symbols "keyboard" outline (Apache 2.0). */}
+            <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M160-200q-33 0-56.5-23.5T80-280v-400q0-33 23.5-56.5T160-760h640q33 0 56.5 23.5T880-680v400q0 33-23.5 56.5T800-200H160Zm0-80h640v-400H160v400Zm160-40h320v-80H320v80ZM200-440h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80ZM200-560h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80ZM160-280v-400 400Z" />
+            </svg>
+            Keyboard shortcuts
+          </button>
+          <button role="menuitem" class="mi" onClick={() => { onClose(); props.onSettings(); }}>
+            {/* Material Symbols "settings" outline (Apache 2.0), Gmail's own gear. */}
+            <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z" />
+            </svg>
+            Settings
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Summary() {
   const rows = inboxRows.value;
   const unread = inboxUnread.value ?? rows.filter((r) => r.unread).length;
