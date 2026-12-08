@@ -7,7 +7,7 @@ import { findSlot, nudgeGmailLayout } from '../../lib/gmail-dom/layout';
 import { installPageStyle } from '../../lib/gmail-dom/reader';
 import { IN_BUNDLE, PANEL_FOCUS, SKIN, installSkin, listCard, setBodyClass, setBundleLabel, toolbarAnchor } from '../../lib/gmail-dom/skin';
 import { BundleHeader } from '../../ui/header/BundleHeader';
-import { watchGmail } from '../../lib/gmail-dom/watch';
+import { setOnMutation, watchGmail } from '../../lib/gmail-dom/watch';
 import { installKeyLayer } from '../../lib/keys/controller';
 import { accountKey, loadAndPersist } from '../../lib/persist';
 import { persistLabelLog } from '../../lib/labelLog';
@@ -162,6 +162,10 @@ export default defineContentScript({
       header.shadowHost.dataset.theme = dark.value ? 'dark' : 'light';
     });
     ctx.setInterval(placeHeader, 700);
+    // Follow Gmail's container swap in the same frame: only when the header has dropped out of view.
+    setOnMutation(() => {
+      if (hdrHost.style.display !== 'none' && hdrHost.offsetHeight === 0) placeHeader();
+    });
     const stopWatch = watchGmail(() => {
       const d = gmailIsDark();
       if (d !== dark.value) dark.value = d;

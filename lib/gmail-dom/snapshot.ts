@@ -20,6 +20,12 @@ const fromInbox = new Map<string, HTMLElement>();
 const viewIds = new Map<string, string[]>();
 /** Where a bundle's list sits, and the ancestor chain its rows' styles hang on. */
 let frame: { left: number; top: number; width: number; chain: HTMLElement[] } | null = null;
+/*
+ * Gmail's toolbar above the list (select, refresh, sort, pager) is empty
+ * until the search loads too (~0.5s, Jay 2026-12-08). Keep a copy of it,
+ * taken while nothing was ticked, and where it sat.
+ */
+let toolbar: { el: HTMLElement; mainClass: string; left: number; top: number; width: number; height: number } | null = null;
 
 const MAX_ROWS = 50;
 const STYLE_ID = 'gmail-bundles-snap-style';
@@ -77,6 +83,18 @@ export function capture(hash: string, search: boolean) {
     for (let el: HTMLElement | null = table; el && el !== main; el = el.parentElement) chain.unshift(el);
     const box = boxOf(table, chain[0]!);
     if (box.top >= main.getBoundingClientRect().top) frame = { ...box, chain };
+    const tm = [...main.querySelectorAll<HTMLElement>('[gh="tm"]')].find((e) => e.getBoundingClientRect().height > 0);
+    const ticked = rows.some((r) => r.querySelector('[role="checkbox"][aria-checked="true"]'));
+    if (tm && !ticked) {
+      const r = tm.getBoundingClientRect();
+      const el = tm.cloneNode(true) as HTMLElement;
+      for (const x of [el, ...el.querySelectorAll<HTMLElement>('*')]) {
+        x.removeAttribute('id');
+        x.removeAttribute('gh');
+        x.removeAttribute('tabindex');
+      }
+      toolbar = { el, mainClass: main.className, left: r.left, top: r.top, width: r.width, height: r.height };
+    }
   }
 }
 
@@ -105,6 +123,28 @@ function idsFor(key: string, hash: string): string[] {
 }
 
 let overlay: HTMLElement | null = null;
+let bar: HTMLElement | null = null;
+
+/** The toolbar copy, its pager saying what the snapshot shows ("1–3 of 3"). */
+function toolbarCopy(n: number, total: number): HTMLElement | null {
+  if (!toolbar) return null;
+  const root = document.createElement('div');
+  root.id = 'gb-snap-tb';
+  root.className = toolbar.mainClass;
+  root.setAttribute('role', 'main'); // Gmail's and our toolbar styles hang off it, as for the rows
+  root.setAttribute('aria-hidden', 'true');
+  root.inert = true;
+  Object.assign(root.style, { left: `${toolbar.left}px`, top: `${toolbar.top}px`, width: `${toolbar.width}px`, height: `${toolbar.height}px` });
+  const el = toolbar.el.cloneNode(true) as HTMLElement;
+  const ts = [...el.querySelectorAll('.Dj .ts')];
+  if (ts.length === 3 && n > 0) {
+    ts[0]!.textContent = '1';
+    ts[1]!.textContent = String(n);
+    ts[2]!.textContent = String(total);
+  } else el.querySelector<HTMLElement>('.Dj')?.style.setProperty('visibility', 'hidden');
+  root.append(el);
+  return root;
+}
 let target: string | null = null;
 let shownAt = 0;
 const swapListeners = new Set<() => void>();
@@ -126,9 +166,13 @@ function installStyle() {
   st.textContent = `
 #gb-snap { position: fixed; z-index: 4; pointer-events: none; overflow: hidden; }
 body.gb-snap div[role="main"]:not(#gb-snap) tr.zA, body.gb-snap div[role="main"]:not(#gb-snap) td.TC { visibility: hidden !important; }
+#gb-snap-tb { position: fixed; z-index: 4; pointer-events: none; overflow: hidden; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+body.gb-snap [gh="tm"] { visibility: hidden !important; }
 #gb-snap.rise tr.zA { animation: gb-rise 260ms cubic-bezier(.2,0,0,1) both; }
 ${rise}
-@media (prefers-reduced-motion: reduce) { #gb-snap.rise tr.zA { animation: none; } }`;
+@media (prefers-reduced-motion: reduce) { #gb-snap-tb { position: fixed; z-index: 4; pointer-events: none; overflow: hidden; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+body.gb-snap [gh="tm"] { visibility: hidden !important; }
+#gb-snap.rise tr.zA { animation: none; } }`;
   document.head.append(st);
 }
 
@@ -141,7 +185,8 @@ export function showSnapshot(key: string, hash: string, opts: { rise?: boolean }
   if (!frame) return false;
   const main = document.querySelector<HTMLElement>('div[role="main"]');
   if (!main) return false;
-  const ids = idsFor(key, hash).slice(0, MAX_ROWS);
+  const all = idsFor(key, hash);
+  const ids = all.slice(0, MAX_ROWS);
   const rows = ids.map((id) => fromSearch.get(id) ?? fromInbox.get(id)).filter((r): r is HTMLElement => !!r);
   // Missing clones would show a list that jumps on swap; better none at all.
   if (!rows.length || rows.length < ids.length) return false;
@@ -179,6 +224,8 @@ export function showSnapshot(key: string, hash: string, opts: { rise?: boolean }
   Object.assign(root.style, { left: `${frame.left}px`, top: `${frame.top}px`, width: `${frame.width}px`, height: `${Math.max(0, m.bottom - frame.top)}px` });
   if (opts.rise) root.classList.add('rise');
   document.body.append(root);
+  bar = toolbarCopy(ids.length, all.length);
+  if (bar) document.body.append(bar);
   document.body.classList.add('gb-snap');
   overlay = root;
   target = key;
@@ -192,6 +239,8 @@ export function dropSnapshot(swapped = true) {
   if (!overlay) return;
   overlay.remove();
   overlay = null;
+  bar?.remove();
+  bar = null;
   document.body.classList.remove('gb-snap');
   dbg('snapshot down', target, swapped ? `swapped after ${Date.now() - shownAt}ms` : 'dropped');
   target = null;
