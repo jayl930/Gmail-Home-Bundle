@@ -127,6 +127,9 @@ select.field { padding-right: 28px; appearance: none; cursor: pointer;
 .items.home li { height: 48px; padding: 0 4px 0 0; }
 .items.home li:hover { background: none; }
 .items.home .name { width: 180px; flex: none; }
+.examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 16px 190px; font-size: 12.5px; color: var(--ink-3); }
+.examples span { margin-right: 2px; }
+.examples code { white-space: nowrap; font-size: 12px; padding: 2px 4px; }
 .items.home .q { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 
 /* ---- keys ---- */
@@ -172,4 +175,5 @@ kbd {
   .row { flex-wrap: wrap; }
   .items.home .name { width: 120px; }
   .homehead span:first-child { width: 120px; }
+  .examples { margin-left: 130px; }
 }

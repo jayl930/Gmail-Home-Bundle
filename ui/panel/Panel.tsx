@@ -499,7 +499,7 @@ function openOptions(section?: string) {
   void browser.runtime.sendMessage({ type: 'gb:options', account: accountKey(), section });
 }
 
-/** Two letters for the rail: "Hmsec" → "Hm", "2.ko_biz" → "Ko", so "Hmsec" and "hitele" differ. */
+/** Two letters for the rail: "Acme" → "Ac", "2.sales" → "Sa", so "Acme" and "Apex" differ. */
 export function railLetters(name: string): string {
   const t = name.replace(/^[^\p{L}\p{N}]+/u, '').replace(/^\d+[.\s_-]*(?=\p{L})/u, '');
   const chars = [...(t || name)];
