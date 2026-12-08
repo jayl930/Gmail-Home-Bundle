@@ -229,7 +229,7 @@ kbd {
 .foot { gap: 2px; }
 .foot .sum { white-space: nowrap; }
 .more { display: contents; }
-.foot .dots { width: 28px; height: 28px; margin: -4px 0; }
+.foot .dots { width: 28px; height: 28px; margin: -4px -4px -4px auto; }
 .dots.open { background: var(--bg-hover); color: var(--ink); }
 .menu {
   position: absolute; left: 12px; bottom: 46px; z-index: 3; min-width: 176px;
@@ -237,10 +237,12 @@ kbd {
   animation: gb-sheet 160ms var(--ease);
 }
 .mi {
+  white-space: nowrap;
   display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px;
   border: 0; border-radius: var(--r-m); background: none; text-align: left;
   color: var(--ink-2); font-size: 14px;
 }
 .mi svg { flex: none; margin: 0 -3px; }
+.msep { height: 1px; background: var(--line); margin: 6px 4px; }
 .mi:hover, .mi:focus-visible { background: var(--bg-hover); color: var(--ink); outline: none; }
 .mi.on { background: var(--bg-sel); color: var(--ink); }

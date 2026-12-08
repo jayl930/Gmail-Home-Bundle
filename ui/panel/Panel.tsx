@@ -327,16 +327,13 @@ export function Panel() {
       {!rail && (
         <footer class="foot">
           <Summary />
-          <button class="keysbtn" title="Keyboard shortcuts (?)" aria-expanded={sheet} onClick={() => { setMore(false); setSheet(!sheet); }}>
-            <kbd>?</kbd> keys
-          </button>
-          <MoreButton open={more} onToggle={() => { setSheet(false); setMore(!more); }} onClose={() => setMore(false)} />
-          <button class="icon gear" title="Settings" aria-label="Settings" onClick={() => openOptions()}>
-            {/* Material Symbols "settings" outline (Apache 2.0), Gmail's own gear. */}
-            <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
-              <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z" />
-            </svg>
-          </button>
+          <MoreButton
+            open={more}
+            onToggle={() => { setSheet(false); setMore(!more); }}
+            onClose={() => setMore(false)}
+            onKeys={() => setSheet(true)}
+            onSettings={() => openOptions()}
+          />
         </footer>
       )}
       {!rail && sheet && <KeySheet onClose={() => setSheet(false)} />}
@@ -399,8 +396,12 @@ const MORE_VIEWS: { hash: string; name: string; d: string }[] = [
   { hash: '#trash', name: 'Trash', d: 'M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z' },
 ];
 
-/** ··· in the footer: Sent, Drafts, Spam and Trash (Jay's pick T3, 2026-12-08). */
-function MoreButton({ open, onToggle, onClose }: { open: boolean; onToggle: () => void; onClose: () => void }) {
+/**
+ * ··· in the footer: Sent, Drafts, Spam and Trash (Jay's pick T3), then
+ * Keyboard shortcuts and Settings (footer option B), all on 2026-12-08.
+ */
+function MoreButton(props: { open: boolean; onToggle: () => void; onClose: () => void; onKeys: () => void; onSettings: () => void }) {
+  const { open, onToggle, onClose } = props;
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -422,14 +423,14 @@ function MoreButton({ open, onToggle, onClose }: { open: boolean; onToggle: () =
   const here = location.hash.split('?')[0];
   return (
     <div class="more" ref={wrap}>
-      <button class={`icon dots ${open ? 'open' : ''}`} title="Sent, Drafts, Spam, Trash" aria-label="More mail" aria-haspopup="menu" aria-expanded={open} onClick={onToggle}>
+      <button class={`icon dots ${open ? 'open' : ''}`} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={open} onClick={onToggle}>
         {/* Material Symbols "more_horiz" (Apache 2.0). */}
         <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
           <path d="M240-400q-33 0-56.5-23.5T160-480q0-33 23.5-56.5T240-560q33 0 56.5 23.5T320-480q0 33-23.5 56.5T240-400Zm240 0q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm240 0q-33 0-56.5-23.5T640-480q0-33 23.5-56.5T720-560q33 0 56.5 23.5T800-480q0 33-23.5 56.5T720-400Z" />
         </svg>
       </button>
       {open && (
-        <div class="menu" role="menu" aria-label="More mail">
+        <div class="menu" role="menu" aria-label="More">
           {MORE_VIEWS.map((v) => (
             <button
               key={v.hash}
@@ -446,6 +447,21 @@ function MoreButton({ open, onToggle, onClose }: { open: boolean; onToggle: () =
               {v.name}
             </button>
           ))}
+          <div class="msep" role="separator" />
+          <button role="menuitem" class="mi" onClick={() => { onClose(); props.onKeys(); }}>
+            {/* Material Symbols "keyboard" outline (Apache 2.0). */}
+            <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M160-200q-33 0-56.5-23.5T80-280v-400q0-33 23.5-56.5T160-760h640q33 0 56.5 23.5T880-680v400q0 33-23.5 56.5T800-200H160Zm0-80h640v-400H160v400Zm160-40h320v-80H320v80ZM200-440h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80ZM200-560h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80Zm120 0h80v-80h-80v80ZM160-280v-400 400Z" />
+            </svg>
+            Keyboard shortcuts
+          </button>
+          <button role="menuitem" class="mi" onClick={() => { onClose(); props.onSettings(); }}>
+            {/* Material Symbols "settings" outline (Apache 2.0), Gmail's own gear. */}
+            <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z" />
+            </svg>
+            Settings
+          </button>
         </div>
       )}
     </div>
