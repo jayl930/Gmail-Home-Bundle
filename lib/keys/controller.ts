@@ -15,7 +15,7 @@ import { keyOn } from './catalog';
 import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
-import { archiveBundle, deleteBundle } from './bundleArchive';
+import { archiveBundle, deleteBundle, untickOnReturn } from './bundleArchive';
 import { restoreRows, rowOut } from './rowOut';
 import { onSwap, snapshotUp } from '../gmail-dom/snapshot';
 import { fillLabel } from './relabel';
@@ -392,6 +392,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
   const onUndoKey = (e: KeyboardEvent) => {
     if (e.key === 'z' && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingTarget(e)) {
       restoreRows(); // Gmail brings back the same row elements
+      untickOnReturn();
       setTimeout(restoreDropped, 300);
     }
   };
@@ -399,6 +400,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     const t = e.target instanceof Element ? e.target : null;
     if (t?.closest('#link_undo') || (t?.closest('[role="alert"]') && t.textContent?.trim() === 'Undo')) {
       restoreRows();
+      untickOnReturn();
       setTimeout(restoreDropped, 300);
     }
   };

@@ -32,6 +32,8 @@ export async function until(ok: () => boolean, ms: number): Promise<boolean> {
  * containers when it navigates.
  */
 const OUT = 'gb-arch-out';
+/** Rows Gmail brought back ticked after an Undo, while we untick them. */
+const UNTICK = 'gb-untick';
 const IN = 'gb-arch-in';
 const STYLE_ID = 'gmail-bundles-archive-style';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,8 +50,8 @@ body.${OUT} div[role="main"]:not(#gb-snap) tr.zA {
   pointer-events: none;
 }
 /* Gmail's ticks and blue selection never show: the rows just go (Jay: one motion, not select-then-act). */
-body.${OUT} div[role="main"]:not(#gb-snap) tr.zA [role="checkbox"][aria-checked="true"] { visibility: hidden !important; }
-body.${OUT} div[role="main"]:not(#gb-snap) tr.zA.x7, body.${OUT} div[role="main"]:not(#gb-snap) tr.zA.x7 > td, body.${OUT} div[role="main"]:not(#gb-snap) tr.zA.x7::after { background: transparent !important; }
+body:is(.${OUT}, .${UNTICK}) div[role="main"]:not(#gb-snap) tr.zA [role="checkbox"][aria-checked="true"] { visibility: hidden !important; }
+body:is(.${OUT}, .${UNTICK}) div[role="main"]:not(#gb-snap) tr.zA.x7, body:is(.${OUT}, .${UNTICK}) div[role="main"]:not(#gb-snap) tr.zA.x7 > td, body:is(.${OUT}, .${UNTICK}) div[role="main"]:not(#gb-snap) tr.zA.x7::after { background: transparent !important; }
 body.${OUT} div[role="main"]:not(#gb-snap) td.TC,
 body.${OUT} [gh="tm"] > * { opacity: 0 !important; transition: opacity 120ms ease; }
 body.${IN} [gh="tm"] > * { transition: opacity 200ms ease; }
@@ -155,6 +157,37 @@ export function rowsIn() {
 const checked = (r: HTMLElement) => !!r.querySelector('[role="checkbox"][aria-checked="true"]');
 
 let busy = false;
+let lastClear = { key: '', at: 0 };
+let untickTimer: ReturnType<typeof setInterval> | undefined;
+
+/**
+ * Gmail's Undo of a bundle clear brings the rows back still ticked from our
+ * select-all, so the bundle would show up fully selected. Called on Undo:
+ * the next time that bundle's rows are on screen, untick them out of sight.
+ */
+export function untickOnReturn() {
+  if (!lastClear.key || Date.now() - lastClear.at > 30_000) return;
+  const key = lastClear.key;
+  const end = Date.now() + 60_000;
+  const stop = () => {
+    clearInterval(untickTimer);
+    untickTimer = undefined;
+  };
+  stop();
+  untickTimer = setInterval(() => {
+    if (Date.now() > end) return stop();
+    if (busy || activeKey.peek() !== key || emailOpen() || listLoading()) return;
+    const rows = visibleRows();
+    if (!rows.length) return;
+    stop();
+    if (!rows.every(checked)) return;
+    document.body.classList.add(UNTICK);
+    sendPageKey('*', 'Digit8', 56, true);
+    sendPageKey('n', 'KeyN', 78);
+    void until(() => !visibleRows().some(checked), 1500).then(() => document.body.classList.remove(UNTICK));
+    dbg('untick after undo', key);
+  }, 40);
+}
 
 export interface ArchiveResult {
   archived: number;
@@ -223,6 +256,7 @@ async function clearBundle(b: Bundle, how: ClearAction, opts: ClearOpts = {}): P
     await until(whole ? taken : () => visibleRows().length < n, whole ? 250 : 4000);
     await out;
     dbg(how, 'bundle', b.key, n);
+    lastClear = { key: b.key, at: Date.now() };
 
     const left = whole ? 0 : visibleRows().length;
     if (whole) markArchived(b.key, ids);
