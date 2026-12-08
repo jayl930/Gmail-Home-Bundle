@@ -12,7 +12,7 @@ import { syncHome, homeSectionsOn } from '../home/view';
 import { capture, captureSoon, checkSwap, noteFrame, showSnapshot, snapshotUp } from './snapshot';
 import { readVisibleRows, SYSTEM_CHIPS } from './rows';
 import { sawLabels } from '../labelLog';
-import { bundleQuery, clearWidened, go, listWidened, noteWidened, searchHash, setBeforeGo } from './nav';
+import { bundleQuery, go, listWidened, noteWidened, searchHash, setBeforeGo } from './nav';
 import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
 import { HOME_KEY, NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
 
@@ -580,7 +580,6 @@ export function watchGmail(onChange?: () => void): () => void {
     }
   };
   const onHash = () => {
-    clearWidened();
     markNav();
     attach();
     schedule();

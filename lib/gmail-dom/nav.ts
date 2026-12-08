@@ -52,41 +52,37 @@ export function setBeforeGo(fn: ((hash: string) => void) | null) {
 /*
  * Gmail's "Some messages in Trash or Spam match your search. View messages"
  * (td.TC span.ahf, verified 2026-12-08) reruns the search WITH Trash and
- * Spam but leaves the URL hash as it was. Going to the same hash then does
- * nothing, and Gmail's own Refresh keeps the widened results, so the view
- * looked stuck. Remember which list was widened; it ends at the next hash
- * change.
+ * Spam but leaves the URL hash as it was. Gmail then keeps showing the
+ * widened results for that hash until the page reloads: going to it again,
+ * Gmail's own Refresh, or leaving and coming back all show Trash and Spam.
+ * So remember each widened hash, and reach that search by another spelling
+ * (trailing '+', a space), which Gmail runs as a new, normal search.
  */
-let widenedList: string | null = null;
+const widened = new Set<string>();
 
-/** The list on screen is Gmail's Trash-and-Spam rerun of its search. */
+/** The list at this hash is Gmail's Trash-and-Spam rerun of its search. */
 export function listWidened(h: string = location.hash): boolean {
-  return widenedList !== null && widenedList === h.replace(/\+$/, '');
+  return widened.has(h);
 }
 
 export function noteWidened(h: string = location.hash): void {
-  widenedList = h.replace(/\+$/, '');
+  widened.add(h);
 }
 
-export function clearWidened(): void {
-  widenedList = null;
-}
-
-/**
- * The same search, spelled differently (a trailing space, '+'). Gmail treats
- * it as a new search and runs it normally, without Trash and Spam
- * (verified live 2026-12-08).
- */
-export function respell(hash: string): string {
-  return hash.endsWith('+') ? hash.replace(/\++$/, '') : hash + '+';
+/** The first spelling of this search that Gmail has not widened. */
+export function cleanHash(hash: string): string {
+  if (!widened.size || !hash.startsWith('#search/')) return hash;
+  const base = hash.replace(/\++$/, '');
+  for (let n = 0; n < 8; n++) {
+    const h = base + '+'.repeat(n);
+    if (!widened.has(h)) return h;
+  }
+  return hash;
 }
 
 export function go(hash: string): void {
-  if (location.hash === hash || location.hash === respell(hash)) {
-    if (!listWidened()) return;
-    hash = respell(location.hash);
-  }
-  widenedList = null;
+  hash = cleanHash(hash);
+  if (location.hash === hash) return;
   beforeGo?.(hash);
   location.hash = hash;
 }

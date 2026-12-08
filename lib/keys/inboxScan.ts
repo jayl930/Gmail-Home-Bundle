@@ -5,7 +5,7 @@
  * address from a frame, and refuses to run in a sandboxed one. So flip
  * through the pages in this tab behind a note, then go back.
  */
-import { go } from '../gmail-dom/nav';
+import { cleanHash, go } from '../gmail-dom/nav';
 import { visibleRows } from '../gmail-dom/selectors';
 import { isInboxView, listHash, listLoading } from '../gmail-dom/watch';
 import { inboxTotal, scanning } from '../state';
@@ -58,7 +58,8 @@ const listSig = () => visibleRows().map((r) => r.querySelector('[data-thread-id]
 export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<number | null> {
   if (scanning.peek()) return null;
   scanning.value = true;
-  const back = location.hash || '#inbox';
+  // A list Gmail widened to Trash and Spam comes back as the normal search.
+  const back = cleanHash(location.hash || '#inbox');
   let hidden = false;
   let handedOff = false;
   const hide = async (text: string) => {

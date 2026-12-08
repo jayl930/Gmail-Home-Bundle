@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bundleQuery, subjectTerm } from './nav';
-import { respell } from './nav';
+import { cleanHash, noteWidened } from './nav';
 
 describe('bundleQuery', () => {
   it('uses Gmail hyphen form', () => {
@@ -14,9 +14,13 @@ describe('bundleQuery', () => {
   });
 });
 
-describe('respell (rerun a search Gmail widened to Trash and Spam)', () => {
-  it('toggles one trailing +', () => {
-    expect(respell('#search/is%3Astarred')).toBe('#search/is%3Astarred+');
-    expect(respell('#search/is%3Astarred+')).toBe('#search/is%3Astarred');
+describe('cleanHash (reach a search Gmail widened to Trash and Spam)', () => {
+  it('keeps the hash until Gmail widens it, then spells it another way', () => {
+    expect(cleanHash('#search/is%3Astarred')).toBe('#search/is%3Astarred');
+    noteWidened('#search/is%3Astarred');
+    expect(cleanHash('#search/is%3Astarred')).toBe('#search/is%3Astarred+');
+    noteWidened('#search/is%3Astarred+');
+    expect(cleanHash('#search/is%3Astarred')).toBe('#search/is%3Astarred++');
+    expect(cleanHash('#inbox')).toBe('#inbox');
   });
 });
