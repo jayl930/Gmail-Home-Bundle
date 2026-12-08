@@ -39,6 +39,7 @@ export function restoreRows() {
     r.style.removeProperty('display');
   }
   pending.clear();
+  document.querySelectorAll('tr[data-gb-ghost]').forEach((g) => g.remove());
 }
 
 /**
@@ -49,22 +50,58 @@ export function rowOut(row: HTMLElement, act: () => void) {
   installStyle();
   row.setAttribute(OUT, '');
   pending.add(row);
-  act();
   const tbody = row.parentElement;
+  // Gmail takes a deleted row out at once (~50ms), before our fade is done,
+  // and the rows below would jump. So if it goes early, a copy stands in its
+  // place (same frame: observers run before paint) and finishes the motion.
+  let el: HTMLElement = row;
+  let finished = false;
+  const t0 = performance.now();
+  const mo = new MutationObserver((recs) => {
+    if (finished || row.isConnected || el !== row) return;
+    const rec = recs.find((r) => [...r.removedNodes].includes(row));
+    if (!rec || !tbody) return;
+    const ghost = row.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute('id');
+    ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    ghost.setAttribute('data-gb-ghost', '');
+    ghost.setAttribute('aria-hidden', 'true');
+    const next = rec.nextSibling && rec.nextSibling.parentNode === tbody ? rec.nextSibling : null;
+    // Pick the fade up where the row left it, then let it run on.
+    const k = Math.min(1, (performance.now() - t0) / FADE);
+    ghost.style.setProperty('opacity', String(1 - k), 'important');
+    ghost.style.setProperty('transform', `translateX(${Math.round(32 * k * k)}px)`, 'important');
+    ghost.style.setProperty('transition', 'none', 'important');
+    tbody.insertBefore(ghost, next);
+    el = ghost;
+    void ghost.offsetWidth;
+    ghost.style.removeProperty('transition');
+    ghost.style.removeProperty('opacity');
+    ghost.style.removeProperty('transform');
+  });
+  if (tbody) mo.observe(tbody, { childList: true });
+  act();
   const close = () => {
-    if (!row.isConnected) return pending.delete(row); // Gmail already took it out
-    const top = row.getBoundingClientRect().top;
-    const h = row.getBoundingClientRect().height;
+    if (!el.isConnected) {
+      finished = true;
+      mo.disconnect();
+      return pending.delete(row); // gone, nothing left to animate
+    }
+    const top = el.getBoundingClientRect().top;
+    const h = el.getBoundingClientRect().height;
     // Rows shown below it (Home orders rows with CSS, so go by position).
     const below = [...(tbody?.children ?? [])].filter(
-      (r): r is HTMLElement => r !== row && r instanceof HTMLElement && r.matches('tr.zA') && r.getBoundingClientRect().top > top,
+      (r): r is HTMLElement => r !== el && r instanceof HTMLElement && r.matches('tr.zA') && r.getBoundingClientRect().top > top,
     );
     const done = () => {
+      finished = true;
+      mo.disconnect();
       for (const r of below) {
         r.removeAttribute(CLOSE_ATTR);
         r.style.removeProperty('transform');
       }
-      if (row.isConnected) row.style.setProperty('display', 'none');
+      if (el !== row) el.remove();
+      else if (row.isConnected) row.style.setProperty('display', 'none');
     };
     if (reduced() || !below.length) return done();
     for (const r of below) {
