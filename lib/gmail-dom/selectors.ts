@@ -25,6 +25,8 @@ export const SEL = {
   labelChip: ['.ar.as .at', '.at[title]', '.ar .av'],
   /** Gmail's "important" marker in a row, when on. */
   important: ['.pG[aria-label]', '.pH'],
+  /** Gmail's Compose button (in the left nav we hide; still clickable). */
+  compose: ['.T-I.T-I-KE', 'div[role="button"][gh="cm"]'],
   /** Gmail's search box. */
   search: ['input[name="q"]'],
   /** An open conversation (full view or right pane). */
