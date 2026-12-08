@@ -126,6 +126,13 @@ export function captureSoon(hash: string, search: boolean) {
 }
 
 /** Thread ids the bundle should show, newest first, from what we know now. */
+/** Newest first, by the full date in each row's date cell; as given if any date won't parse. */
+function byDate(rows: HTMLElement[]): HTMLElement[] {
+  const at = rows.map((r) => Date.parse([...r.querySelectorAll<HTMLElement>('td.xW span[title]')][0]?.title ?? ''));
+  if (at.some((t) => Number.isNaN(t))) return rows;
+  return rows.map((r, i) => ({ r, t: at[i]!, i })).sort((a, b) => b.t - a.t || a.i - b.i).map((x) => x.r);
+}
+
 function idsFor(key: string, hash: string): string[] {
   const inbox = inboxRows.peek();
   const s = settings.peek();
@@ -206,9 +213,16 @@ export function showSnapshot(key: string, hash: string, opts: { rise?: boolean }
   if (!main) return false;
   const all = idsFor(key, hash);
   const ids = all.slice(0, MAX_ROWS);
-  const rows = ids.map((id) => (key === HOME_KEY && homeSectionsOn() ? fromHome.get(id) : fromSearch.get(id) ?? fromInbox.get(id))).filter((r): r is HTMLElement => !!r);
+  let rows = ids.map((id) => (key === HOME_KEY && homeSectionsOn() ? fromHome.get(id) : fromSearch.get(id) ?? fromInbox.get(id))).filter((r): r is HTMLElement => !!r);
   // Missing clones would show a list that jumps on swap; better none at all.
-  if (!rows.length || rows.length < ids.length) return false;
+  if (!rows.length || rows.length < ids.length) {
+    dbg('snapshot: ids', ids.length, 'clones', rows.length, 'missing', ids.filter((id) => !fromSearch.get(id) && !fromInbox.get(id)), 'inbox clones', fromInbox.size);
+    return false;
+  }
+  // A label's ids come in inbox order, which isn't date order when the inbox
+  // has sections (Multiple Inboxes, Important first). Gmail's search lists by
+  // date, so do the same or the rows reshuffle when the real ones swap in.
+  if (key !== HOME_KEY) rows = byDate(rows);
   installStyle();
   // Rebuild the chain of containers Gmail's row styles depend on, classes only.
   const root = document.createElement('div');
