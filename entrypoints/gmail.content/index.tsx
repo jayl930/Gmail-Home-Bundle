@@ -4,7 +4,8 @@ import { ProbeCard } from '../../ui/probe/ProbeCard';
 import { Panel } from '../../ui/panel/Panel';
 import { gmailIsDark } from '../../lib/gmail-dom/theme';
 import { findSlot, nudgeGmailLayout } from '../../lib/gmail-dom/layout';
-import { installPageStyle } from '../../lib/gmail-dom/reader';
+import { emailOpen, installPageStyle } from '../../lib/gmail-dom/reader';
+import { snapshotUp } from '../../lib/gmail-dom/snapshot';
 import { IN_BUNDLE, PANEL_FOCUS, SKIN, installSkin, listCard, setBodyClass, setBundleLabel, toolbarAnchor } from '../../lib/gmail-dom/skin';
 import { BundleHeader } from '../../ui/header/BundleHeader';
 import { setOnMutation, watchGmail } from '../../lib/gmail-dom/watch';
@@ -149,7 +150,7 @@ export default defineContentScript({
     parking.style.cssText = 'position:fixed;z-index:4;margin:0;padding:0';
     const placeHeader = () => {
       const bar = toolbarAnchor();
-      if (!bar && hdrHost.parentElement === parking && activeKey.peek() !== null) return; // parked: wait for Gmail's new toolbar
+      if (!bar && hdrHost.parentElement === parking && snapshotUp() && !emailOpen()) return; // parked: wait for Gmail's new toolbar
       const show = !!bar && activeKey.peek() !== null && !(readerOpen.peek() && !splitView.peek());
       hdrHost.style.display = show ? 'block' : 'none';
       if (bar && hdrHost.nextElementSibling !== bar) bar.parentElement?.insertBefore(hdrHost, bar);
@@ -177,7 +178,9 @@ export default defineContentScript({
         return;
       }
       if (toolbarAnchor()) return placeHeader();
-      if (lastBox && activeKey.peek() !== null) {
+      // Only while a snapshot bridges a bundle switch. Opening an email also
+      // hides the list, and the header must go then (Jay, 2026-12-08: it sat on the email's toolbar).
+      if (lastBox && activeKey.peek() !== null && snapshotUp() && !emailOpen()) {
         Object.assign(parking.style, { left: `${lastBox.left}px`, top: `${lastBox.top}px`, width: `${lastBox.width}px` });
         if (!parking.isConnected) document.body.append(parking);
         parking.append(hdrHost);

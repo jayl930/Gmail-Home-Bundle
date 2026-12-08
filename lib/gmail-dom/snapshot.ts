@@ -93,7 +93,17 @@ export function capture(hash: string, search: boolean) {
         x.removeAttribute('gh');
         x.removeAttribute('tabindex');
       }
-      toolbar = { el, mainClass: main.className, left: r.left, top: r.top, width: r.width, height: r.height };
+      // The box includes the toolbar's margins (16px on the right), or its right side lands 16px short.
+      const cs = getComputedStyle(tm);
+      const m = (v: string) => parseFloat(v) || 0;
+      toolbar = {
+        el,
+        mainClass: main.className,
+        left: r.left - m(cs.marginLeft),
+        top: r.top - m(cs.marginTop),
+        width: r.width + m(cs.marginLeft) + m(cs.marginRight),
+        height: r.height + m(cs.marginTop) + m(cs.marginBottom),
+      };
     }
   }
 }
