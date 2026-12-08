@@ -183,33 +183,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .coverage .tip { flex-basis: 100%; color: var(--ink-3); font-size: 11.5px; text-decoration: none; }
 .coverage .tip:hover { text-decoration: underline; }
 
-/* ---- label log ---- */
-.logbar { margin: 0 10px 8px; }
-.logtoggle {
-  width: 100%; display: flex; align-items: center; gap: 8px;
-  border: 0; background: none; padding: 6px 8px; border-radius: var(--r-m);
-  color: var(--ink-3); font-size: 12px; text-align: left; cursor: pointer;
-}
-.logtoggle:hover { background: var(--bg-hover); color: var(--ink); }
-.logtoggle .chev { margin-left: auto; font-size: 10px; }
-.logsheet {
-  margin-top: 4px; border: 1px solid var(--line); border-radius: var(--r-m);
-  background: var(--bg); overflow: hidden; animation: pop 160ms var(--ease);
-}
-.logsheet ul { list-style: none; margin: 0; padding: 4px 0; max-height: 240px; overflow: auto; }
-.logsheet li { padding: 6px 10px; font-size: 12px; }
-.logsheet li + li { border-top: 1px solid var(--line); }
-.lsub { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lchg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin-top: 2px; color: var(--ink-3); }
-.lchg s { text-decoration-thickness: 1px; }
-.lchg b { color: var(--accent); font-weight: 600; }
-.lchg .arrow { color: var(--ink-3); }
-.lchg time { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
-.logactions { display: flex; gap: 5px; padding: 8px 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.logactions .pillbtn { padding: 3px 9px; }
-.pillbtn.danger { margin-left: auto; border-color: transparent; background: none; color: var(--ink-3); padding: 3px 4px; }
-.pillbtn.danger:hover { color: var(--ink); background: none; }
-.pillbtn.danger.sure { color: #c5221f; border-color: currentColor; }
 
 /* ---- footer: summary and the keys sheet ---- */
 .foot {
@@ -249,3 +222,7 @@ kbd {
   background: var(--line); opacity: 0; transition: opacity var(--t) var(--ease);
 }
 .resize:hover::after, .resize:active::after { opacity: 1; }
+
+/* Footer: summary left; keys and the settings gear right. */
+.foot .keysbtn { margin-left: auto; }
+.foot .gear { width: 28px; height: 28px; margin: -4px -4px -4px 0; }

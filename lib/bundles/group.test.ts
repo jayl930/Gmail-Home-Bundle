@@ -13,6 +13,23 @@ const row = (labels: string[], o: Partial<RowData> = {}): RowData => ({
 });
 
 describe('groupRows', () => {
+  it('parent mode: one bundle per top-level label, searching all its labels, a thread counted once', () => {
+    const s = { ...DEFAULT_SETTINGS, nested: 'parent' as const, showNoLabel: false };
+    const b = groupRows([row(['P/a']), row(['P/a', 'P/b']), row(['Q'])], s);
+    expect(b.map((x) => [x.name, x.total])).toEqual([
+      ['P', 2],
+      ['Q', 1],
+    ]);
+    expect(b[0]!.query).toBe(`in:inbox (label:p OR label:p-a OR label:p-b)`);
+    expect(b[1]!.query).toBe(bundleQuery('Q'));
+  });
+
+  it('hideDone off keeps bundles with nothing left', () => {
+    const s = { ...DEFAULT_SETTINGS, countMode: 'unread' as const, hideDone: false, showNoLabel: false };
+    expect(groupRows([row(['A'])], s).map((x) => x.name)).toEqual(['A']);
+    expect(groupRows([row(['A'])], { ...s, hideDone: true })).toEqual([]);
+  });
+
   it('makes one bundle per label and counts a thread in each of its labels', () => {
     const b = groupRows([row(['Work']), row(['Work', 'GitHub']), row([])], DEFAULT_SETTINGS);
     expect(b.map((x) => [x.name, x.total])).toEqual([

@@ -6,7 +6,8 @@ import { go, searchHash } from '../../lib/gmail-dom/nav';
 import { focusGmailList } from '../../lib/keys/controller';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
 import { refreshBundles, scanInbox } from '../../lib/keys/inboxScan';
-import { clearLabelLog, download, labelLog, labelLogCsv, labelLogJson } from '../../lib/labelLog';
+import { KEYS, keyOn } from '../../lib/keys/catalog';
+import { accountKey } from '../../lib/persist';
 import { dbg } from '../../lib/debug';
 import { activeKey, bundles, inboxRows, inboxTotal, inboxUnread, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
 
@@ -132,7 +133,9 @@ export function Panel() {
   const togglePin = (b: Bundle) => {
     if (b.kind !== 'label' || !b.label) return;
     const s = settings.value;
-    const pinned = s.pinned.includes(b.label) ? s.pinned.filter((p) => p !== b.label) : [...s.pinned, b.label];
+    // In parent mode a pinned sublabel pins its top bundle, so unpin those too.
+    const mine = (p: string) => p === b.label || (s.nested === 'parent' && p.startsWith(b.label + '/'));
+    const pinned = b.pinned ? s.pinned.filter((p) => !mine(p)) : [...s.pinned, b.label!];
     settings.value = { ...s, pinned };
   };
 
@@ -173,6 +176,7 @@ export function Panel() {
         return focusGmailList();
       case 'p': {
         handled();
+        if (!keyOn('pin')) return;
         const b = list.find((x) => x.key === cursor.value);
         if (b) togglePin(b);
         return;
@@ -183,6 +187,7 @@ export function Panel() {
       case 'd': {
         handled();
         if (!e.shiftKey) return; // plain e: Gmail would act on its own cursor row
+        if (!keyOn(e.key.toLowerCase() === 'd' ? 'trashBundle' : 'archiveBundle')) return;
         const b = list.find((x) => x.key === cursor.value);
         if (!b || b.kind === 'home') return;
         // Keep the keyboard here while Gmail re-renders, then follow to the next bundle.
@@ -195,15 +200,15 @@ export function Panel() {
       }
       case 'r':
         handled();
-        void refreshBundles();
+        if (keyOn('refresh')) void refreshBundles();
         return;
       case 'S':
         handled();
-        void scanInbox();
+        if (keyOn('scan')) void scanInbox();
         return;
       case 's':
         handled();
-        if (e.shiftKey) void scanInbox(); // CDP sends 's' with Shift
+        if (e.shiftKey && keyOn('scan')) void scanInbox(); // CDP sends 's' with Shift
         return;
       case 'x':
       case '#':
@@ -307,12 +312,17 @@ export function Panel() {
       </div>
 
       {!rail && <Coverage />}
-      {!rail && <LabelLogBar />}
       {!rail && (
         <footer class="foot">
           <Summary />
           <button class="keysbtn" title="Keyboard shortcuts (?)" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
             <kbd>?</kbd> keys
+          </button>
+          <button class="icon gear" title="Settings" aria-label="Settings" onClick={() => openOptions()}>
+            {/* Material Symbols "settings" outline (Apache 2.0), Gmail's own gear. */}
+            <svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z" />
+            </svg>
           </button>
         </footer>
       )}
@@ -377,24 +387,26 @@ function Summary() {
 }
 
 function KeySheet({ onClose }: { onClose: () => void }) {
-  const k = (...keys: string[]) => keys.map((x) => <kbd key={x}>{x}</kbd>);
+  const off = prefs.value.keysOff ?? [];
   return (
     <div class="sheet" role="dialog" aria-label="Keyboard shortcuts" onClick={onClose}>
       <h2>Keyboard</h2>
       <dl>
-        <dt>Bundles panel</dt><dd>{k('←')}</dd>
-        <dt>Next, previous</dt><dd>{k('↑', '↓')}</dd>
-        <dt>Open</dt><dd>{k('→')}</dd>
-        <dt>Collapse panel</dt><dd>{k('\\')}</dd>
-        <dt>Archive bundle</dt><dd>{k('⇧E')}</dd>
-        <dt>Trash bundle</dt><dd>{k('⇧D')}</dd>
-        <dt>Pin</dt><dd>{k('p')}</dd>
-        <dt>Refresh</dt><dd>{k('r')}</dd>
-        <dt>Read whole inbox</dt><dd>{k('⇧S')}</dd>
+        {KEYS.filter((x) => !x.id || !off.includes(x.id)).map((x) => (
+          <Fragment key={x.what}>
+            <dt>{x.what}</dt>
+            <dd>{x.keys.map((c) => <kbd key={c}>{c}</kbd>)}</dd>
+          </Fragment>
+        ))}
       </dl>
       <div class="close">Esc or ? closes</div>
     </div>
   );
+}
+
+/** The extension's options page, on this Gmail account. */
+function openOptions(section?: string) {
+  void browser.runtime.sendMessage({ type: 'gb:options', account: accountKey(), section });
 }
 
 /** Two letters for the rail: "Hmsec" → "Hm", "2.ko_biz" → "Ko", so "Hmsec" and "hitele" differ. */
@@ -479,79 +491,3 @@ function RefreshButton() {
   );
 }
 
-/*
- * The label corrections log: a count, and a sheet with the recent changes
- * and ways to take them out (CSV for a sheet, JSON for an AI).
- */
-function LabelLogBar() {
-  const log = labelLog.value;
-  const [open, setOpen] = useState(false);
-  const [sure, setSure] = useState(false);
-  const [copied, setCopied] = useState(false);
-  if (!log.length) return null;
-  const stamp = new Date().toISOString().slice(0, 10);
-  return (
-    <div class="logbar">
-      <button class="logtoggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
-          <path d="M4 5h12M4 10h8M4 15h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-        </svg>
-        {log.length} label {log.length === 1 ? 'change' : 'changes'} logged
-        <span class="chev" aria-hidden="true">{open ? '▾' : '▸'}</span>
-      </button>
-      {open && (
-        <div class="logsheet">
-          <ul>
-            {log.slice(0, 30).map((e) => (
-              <li key={e.thread + e.at} title={`${e.from}\n${e.subject}`}>
-                <div class="lsub">{e.subject || '(no subject)'}</div>
-                <div class="lchg">
-                  {e.removed.map((l) => (
-                    <s key={'r' + l}>{l.split('/').pop()}</s>
-                  ))}
-                  {e.before.length === 0 && <s>No label</s>}
-                  {(e.removed.length > 0 || e.before.length === 0) && <span class="arrow">→</span>}
-                  {e.after.length === 0 && <b>No label</b>}
-                  {e.added.map((l) => (
-                    <b key={'a' + l}>{l.split('/').pop()}</b>
-                  ))}
-                  <time>{new Date(e.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div class="logactions">
-            <button class="pillbtn small" onClick={() => download(`label-changes-${stamp}.csv`, labelLogCsv(), 'text/csv')}>CSV</button>
-            <button class="pillbtn small" onClick={() => download(`label-changes-${stamp}.json`, labelLogJson(), 'application/json')}>JSON</button>
-            <button
-              class="pillbtn small"
-              onClick={() => {
-                void navigator.clipboard.writeText(labelLogJson()).then(() => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                });
-              }}
-            >
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-            <button
-              class={`pillbtn small danger ${sure ? 'sure' : ''}`}
-              onClick={() => {
-                if (!sure) {
-                  setSure(true);
-                  setTimeout(() => setSure(false), 3000);
-                  return;
-                }
-                clearLabelLog();
-                setSure(false);
-                setOpen(false);
-              }}
-            >
-              {sure ? 'Clear all?' : 'Clear'}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}

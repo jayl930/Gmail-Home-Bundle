@@ -11,6 +11,7 @@
  * The panel handles its own keys inside its shadow root.
  */
 import { SEL, q, visibleRows } from '../gmail-dom/selectors';
+import { keyOn } from './catalog';
 import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
@@ -158,7 +159,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     if (e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.gbHost !== undefined)) return;
     log(e, `handling (reader ${readerOpen.value ? 'open' : 'closed'}, split ${splitView.value}, rows ${visibleRows().length})`);
 
-    if (e.key === opts.toggleKey && !e.shiftKey) {
+    if (e.key === opts.toggleKey && !e.shiftKey && keyOn('collapse')) {
       e.preventDefault();
       opts.onToggle();
       return;
@@ -234,6 +235,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     if (bundleKey) {
       // Shift+E in a bundle's list: archive the whole bundle. Shift+D: move it to Trash.
       if (isTypingTarget(e)) return;
+      if (!keyOn(e.key.toLowerCase() === 'd' ? 'trashBundle' : 'archiveBundle')) return;
       const t = e.composedPath()[0];
       const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]'));
       const b = bundles.peek().find((x) => x.key === activeKey.peek());
@@ -250,7 +252,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       void (e.key.toLowerCase() === 'd' ? deleteBundle(b) : archiveBundle(b));
       return;
     }
-    if (e.key === '#' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e)) {
+    if (e.key === '#' && keyOn('deleteRow') && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e)) {
       // Like e: with no row ticked, delete the row under the cursor.
       const t = e.composedPath()[0];
       const row = t instanceof Element ? t.closest('tr.zA') : null;
@@ -274,7 +276,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     };
     const open = emailOpen();
 
-    if (e.key === 'e') {
+    if (e.key === 'e' && keyOn('archiveRow')) {
       // Gmail's e in the list needs a selected row ("No conversations
       // selected"). With none selected, archive the row under the cursor:
       // select it (x), then e. Gmail removes it and keeps the cursor here.

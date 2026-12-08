@@ -14,7 +14,7 @@
  */
 import { signal } from '@preact/signals';
 import { storage } from 'wxt/utils/storage';
-import { inboxRows, scanning } from './state';
+import { inboxRows, prefs, scanning } from './state';
 import { accountIndex } from './gmail-dom/nav';
 
 export interface LabelChange {
@@ -37,7 +37,8 @@ export interface LabelChange {
 export const labelLog = signal<LabelChange[]>([]);
 
 const MERGE_MS = 5 * 60 * 1000;
-const MAX = 3000;
+/** Default cap on entries; the options page can change it (prefs.logMax). */
+export const LOG_MAX = 3000;
 const known = new Map<string, string[]>();
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 const sorted = (l: string[]) => [...new Set(l)].sort();
@@ -64,7 +65,7 @@ export function sawLabels(t: SeenThread) {
   const live = known.has(t.id);
   const before = baseline(t.id);
   known.set(t.id, now);
-  if (!before || same(before, now) || scanning.peek()) return;
+  if (!before || same(before, now) || scanning.peek() || prefs.peek().logOn === false) return;
   record(t, before, now, live ? 'live' : 'later');
 }
 
@@ -91,7 +92,7 @@ function record(t: SeenThread, before: string[], after: string[], seen: LabelCha
     seen: i >= 0 && log[i]!.seen === 'live' ? 'live' : seen,
     link: t.legacyId ? `https://mail.google.com/mail/u/${accountIndex()}/#all/${t.legacyId}` : '',
   };
-  labelLog.value = [entry, ...rest].slice(0, MAX);
+  labelLog.value = [entry, ...rest].slice(0, prefs.peek().logMax ?? LOG_MAX);
 }
 
 export function clearLabelLog() {
