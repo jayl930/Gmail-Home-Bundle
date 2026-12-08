@@ -5,8 +5,8 @@
  * Gmail still runs the one combined Home search. We never move or copy its
  * rows: each row gets a CSS `order` inside Gmail's tbody (made a flex
  * column), so a row's section decides where it shows. Clicks, stars,
- * checkboxes, opening and the split pane stay Gmail's own. Cards and section
- * headings are pseudo-elements of the rows: no element of ours goes inside
+ * checkboxes, opening and the split pane stay Gmail's own. Cards, section
+ * headings and row highlights are pseudo-elements of the rows: no element of ours goes inside
  * Gmail's containers (an extra child beside Gmail's table broke Gmail's
  * back-to-list with a script error, verified 2026-12-08).
  *
@@ -53,8 +53,12 @@ export function homeActive(): boolean {
   return !!tbody && tbody.isConnected && activeKey.peek() === HOME_KEY;
 }
 
+let styled = false;
 function installStyle() {
-  if (document.getElementById(STYLE_ID)) return;
+  if (styled) return;
+  styled = true;
+  // A style left by an earlier version of the extension (reloaded in place) goes.
+  document.getElementById(STYLE_ID)?.remove();
   const st = document.createElement('style');
   st.id = STYLE_ID;
   const M = `body.${HOME_ON} div[role="main"]:not(#gb-snap)`;
@@ -70,19 +74,23 @@ ${M} tr.zA.gbh-row::before {
 }
 ${M} tr.zA.gbh-first::before { top: -${HEAD}px; border-top-left-radius: 16px; border-top-right-radius: 16px; }
 ${M} tr.zA.gbh-last::before { bottom: -${PAD_B}px; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
-/* The heading: name on the row, count on its first cell, both in the space above the row. */
-${M} tr.zA.gbh-first::after, ${M} tr.zA.gbh-first > td:first-child::after {
-  position: absolute; top: -${HEAD}px; height: ${HEAD}px; line-height: ${HEAD}px; pointer-events: none; white-space: nowrap;
-  font-family: 'Google Sans', Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; visibility: visible !important;
-}
-${M} tr.zA.gbh-first::after { content: attr(data-gbh-name); left: var(--gbh-tl, 16px); font-size: 16px; font-weight: 500; letter-spacing: .1px; color: #1f1f1f; }
+/* The heading: name and count on the row's first cell (Gmail's empty bar cell), in the space above the row. */
 ${M} tr.zA.gbh-first > td:first-child { position: static !important; }
-${M} tr.zA.gbh-first > td:first-child::after { content: attr(data-gbh-count); left: var(--gbh-cl, 120px); font-size: 14px; font-weight: 400; color: #444746; display: block; }
-${M} tr.zA.gbh-row:hover { background: #e9eef6 !important; }
-${M} tr.zA.gbh-row.btb { background: #e3e9f2 !important; }
-body.${HOME_ON}.gb-panel-focus div[role="main"]:not(#gb-snap) tr.zA.gbh-row.btb:not(:hover):not(.x7) { background: transparent !important; }
-${M} tr.zA.gbh-row.x7 { background: #d3e3fd !important; }
-${M} tr.zA.gbh-row.x7.btb { background: #c3d7fb !important; }
+${M} tr.zA.gbh-first > td:first-child::before, ${M} tr.zA.gbh-first > td:first-child::after {
+  position: absolute; top: -${HEAD}px; height: ${HEAD}px; line-height: ${HEAD}px; pointer-events: none; white-space: nowrap;
+  font-family: 'Google Sans', Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; visibility: visible !important; display: block !important;
+  width: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; margin: 0 !important; padding: 0 !important; opacity: 1 !important;
+}
+${M} tr.zA.gbh-first > td:first-child::before { content: attr(data-gbh-name); left: var(--gbh-tl, 16px); font-size: 16px; font-weight: 500; letter-spacing: .1px; color: #1f1f1f; }
+${M} tr.zA.gbh-first > td:first-child::after { content: attr(data-gbh-count); left: var(--gbh-cl, 120px); font-size: 14px; font-weight: 400; color: #444746; }
+/* Gmail's rows are their own stacking context, so the card would cover a row background: highlights are a layer above the card. */
+${M} tr.zA.gbh-row { background: transparent !important; }
+${M} tr.zA.gbh-row::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 12px; pointer-events: none; background: transparent; transition: background-color 100ms; }
+${M} tr.zA.gbh-row:hover::after { background: #e9eef6; }
+${M} tr.zA.gbh-row.btb::after { background: #e3e9f2; }
+body.${HOME_ON}.gb-panel-focus div[role="main"]:not(#gb-snap) tr.zA.gbh-row.btb:not(:hover):not(.x7)::after { background: transparent; }
+${M} tr.zA.gbh-row.x7::after { background: #d3e3fd; }
+${M} tr.zA.gbh-row.x7.btb::after { background: #c3d7fb; }
 body.${HOME_ON} div[role="main"] .G-atb .ar5, body.${HOME_ON} div[role="main"] .G-atb .z57oXc { visibility: hidden !important; }
 `;
   document.head.append(st);
@@ -128,8 +136,8 @@ const ROW_CLASSES = ['gbh-row', 'gbh-first', 'gbh-next', 'gbh-last'];
 function clearRow(r: HTMLElement) {
   r.classList.remove(...ROW_CLASSES);
   for (const p of ['order', '--gbh-tl', '--gbh-cl']) r.style.removeProperty(p);
-  r.removeAttribute('data-gbh-name');
   r.removeAttribute('data-gbh-vars');
+  r.firstElementChild?.removeAttribute('data-gbh-name');
   r.firstElementChild?.removeAttribute('data-gbh-count');
 }
 
@@ -183,9 +191,9 @@ export function syncHome() {
       setClass(r, 'gbh-first', ri === 0);
       setClass(r, 'gbh-next', ri === 0 && gi > 0);
       setClass(r, 'gbh-last', ri === g.rows.length - 1);
-      if (ri > 0 && r.hasAttribute('data-gbh-name')) {
-        r.removeAttribute('data-gbh-name');
-        r.firstElementChild?.removeAttribute('data-gbh-count');
+      if (ri > 0 && r.firstElementChild?.hasAttribute('data-gbh-name')) {
+        r.firstElementChild.removeAttribute('data-gbh-name');
+        r.firstElementChild.removeAttribute('data-gbh-count');
       }
       order.push(r);
     });
@@ -211,8 +219,8 @@ function heads(table: HTMLElement, groups: Group[]) {
   for (const g of groups) {
     const r = g.rows[0]!;
     const count = String(g.rows.length);
-    if (r.getAttribute('data-gbh-name') !== g.name) r.setAttribute('data-gbh-name', g.name);
     const td = r.firstElementChild;
+    if (td && td.getAttribute('data-gbh-name') !== g.name) td.setAttribute('data-gbh-name', g.name);
     if (td && td.getAttribute('data-gbh-count') !== count) td.setAttribute('data-gbh-count', count);
     const vars = `${tl}px|${Math.round(tl + nameWidth(g.name) + 8)}px`;
     if (r.getAttribute('data-gbh-vars') !== vars) {
@@ -250,9 +258,13 @@ export function homeStep(dir: 1 | -1): boolean {
   const vis = reachable();
   if (!vis.length) return false;
   const domAll = [...(tbody?.children ?? [])].filter((r) => r.matches('tr.zA')) as HTMLElement[];
-  const cur = domAll.find((r) => r.classList.contains('btb')) ?? vis[0]!;
-  let i = vis.indexOf(cur);
-  if (i < 0) i = dir > 0 ? -1 : vis.length;
+  const had = domAll.find((r) => r.classList.contains('btb'));
+  // After a fresh load Gmail has no cursor yet: its first j puts one on its
+  // first row, so the step starts from there and lands on the first row shown.
+  const cur = had ?? domAll[0]!;
+  if (!had) sendPageKey('j', 'KeyJ', 74, false, 'body');
+  let i = had ? vis.indexOf(cur) : -1;
+  if (i < 0) i = dir > 0 || !had ? -1 : vis.length;
   const next = vis[Math.max(0, Math.min(vis.length - 1, i + dir))]!;
   const delta = domAll.indexOf(next) - domAll.indexOf(cur);
   if (!delta) return true;
@@ -274,6 +286,7 @@ export function homeCursorToTop() {
   const vis = reachable();
   const cur = domAll.find((r) => r.classList.contains('btb'));
   if (!vis.length || (cur && cur !== domAll[0])) return; // the user moved it: keep it
+  if (!cur) sendPageKey('j', 'KeyJ', 74, false, 'body'); // no cursor yet: j makes one on row 1
   const delta = domAll.indexOf(vis[0]!) - (cur ? domAll.indexOf(cur) : 0);
   for (let k = 0; k < Math.abs(delta); k++) {
     if (delta > 0) sendPageKey('j', 'KeyJ', 74, false, 'body');
