@@ -8,12 +8,13 @@ import { batch } from '@preact/signals';
 import { visibleRows } from './selectors';
 import { emailOpen, holdReader, readerRoot, splitPane, syncEmptyPane, watchPicks } from './reader';
 import { markReadOnOpen } from './markRead';
+import { syncHome, homeSectionsOn } from '../home/view';
 import { capture, captureSoon, checkSwap, noteFrame, showSnapshot, snapshotUp } from './snapshot';
 import { readVisibleRows, SYSTEM_CHIPS } from './rows';
 import { sawLabels } from '../labelLog';
 import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
 import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
-import { NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
+import { HOME_KEY, NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
 
 const THREAD_ID = /^[A-Za-z0-9]{16,}$/;
 
@@ -81,7 +82,8 @@ function markNav(to = location.hash) {
   if (staleSig === null && !emailOpen()) capture(lastList, !isInboxView(lastList));
   lastList = here;
   const key = keyForHash(to);
-  if (key && showSnapshot(key, here)) pollWhileSnapshot();
+  // Home in sections orders its rows itself: a date-ordered snapshot would jump.
+  if (key && !(key === HOME_KEY && homeSectionsOn()) && showSnapshot(key, here)) pollWhileSnapshot();
   seenInView.clear();
   staleSig = viewSig();
   staleUntil = Date.now() + 3000;
@@ -163,6 +165,7 @@ function read() {
       // Otherwise Gmail is still loading: keep the last counts.
     }
   });
+  syncHome();
   const ready = !stale && (rowsVisible || open || gmailSaysNoResults());
   checkSwap(ready);
   if (ready && rowsVisible && !open) {

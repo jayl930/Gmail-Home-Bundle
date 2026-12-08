@@ -60,6 +60,8 @@ export interface BundleSettings {
   /** Nested labels: a bundle per label (leaf, default) or one per top-level label (parent). */
   nested?: 'leaf' | 'parent';
   home: HomeSection[];
+  /** Home as stacked section cards (default) or one combined list. */
+  homeLayout?: 'sections' | 'list';
   /** Unused since 0.2.11 (the hyphen form is Gmail's own); kept so old saved settings load. */
   labelForms?: Record<string, LabelForm>;
   /**

@@ -20,6 +20,7 @@ import { onSwap, snapshotUp } from '../gmail-dom/snapshot';
 import { fillLabel } from './relabel';
 import { setOnMissed } from '../gmail-dom/watch';
 import { restoreDropped } from '../gmail-dom/watch';
+import { homeCursorToTop, homeStep } from '../home/view';
 import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, readerOpen, splitView, zone } from '../state';
 
 const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'menu', 'menuitem', 'spinbutton', 'slider']);
@@ -75,6 +76,8 @@ export function focusGmailList() {
     return !!row;
   };
   if (!focusRow()) setTimeout(focusRow, 400);
+  // Home in sections: start on the first row shown, not Gmail's newest.
+  homeCursorToTop();
 }
 
 /** Move focus into the open email so arrows scroll it. */
@@ -229,7 +232,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
    * - In an open email: ↑ ↓ scroll it, Esc closes it.
    * Never in fields, menus or dialogs, and never in Gmail's sidebar.
    */
-  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e', 'E', 'd', 'D', '#']);
+  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e', 'E', 'd', 'D', '#', 'j', 'k']);
   const onCapture = (e: KeyboardEvent) => {
     if (!CAPTURED.has(e.key) || !e.isTrusted || keyLayerPaused.value) return;
     const bundleKey = /^[eEdD]$/.test(e.key) && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -318,6 +321,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
 
     const z = currentZone();
     zone.value = z;
+    // Home in sections: rows show in section order, not Gmail's date order.
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'j' || e.key === 'k') && z === 'list') {
+      if (homeStep(e.key === 'ArrowDown' || e.key === 'j' ? 1 : -1)) claim('home step');
+      return;
+    }
+    if (e.key === 'j' || e.key === 'k') return;
     if (e.key === 'ArrowRight') {
       if (z !== 'list' || !visibleRows().length) return;
       claim('open email');

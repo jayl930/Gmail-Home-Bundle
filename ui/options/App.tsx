@@ -343,6 +343,12 @@ function Home() {
   return (
     <section>
       <Head title="Home" sub="Your to-do list at the top of the panel: one Gmail search per section. Mail stays in Home after you archive it, until it no longer matches." />
+      <Switch
+        label="Show sections as separate cards"
+        note="Each section gets its own card, like Multiple Inboxes. Sections are sorted by what a row shows: label:, is:starred, is:important, is:unread, in:inbox. Mail a section's search can't be told apart by goes under Other."
+        on={settings.value.homeLayout !== 'list'}
+        onChange={(v) => setSettings({ homeLayout: v ? 'sections' : 'list' })}
+      />
       <div class="homehead">
         <span>Name</span>
         <span>Gmail search</span>
@@ -368,7 +374,7 @@ function Home() {
         Add section
       </button>
       <p class="note top">
-        Examples: <code>is:starred</code>, <code>is:important in:inbox</code>, <code>label:to-reply</code>, <code>from:boss@company.com is:unread</code>
+        Examples: <code>is:starred</code>, <code>is:important in:inbox</code>, <code>label:to-reply</code>, <code>is:unread label:invites</code>
       </p>
     </section>
   );
