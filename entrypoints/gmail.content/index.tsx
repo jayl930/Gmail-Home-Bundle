@@ -5,13 +5,13 @@ import { Panel } from '../../ui/panel/Panel';
 import { gmailIsDark } from '../../lib/gmail-dom/theme';
 import { findSlot, nudgeGmailLayout } from '../../lib/gmail-dom/layout';
 import { installPageStyle } from '../../lib/gmail-dom/reader';
-import { IN_BUNDLE, SKIN, installSkin, listCard, setBodyClass, setBundleLabel, toolbarAnchor } from '../../lib/gmail-dom/skin';
+import { IN_BUNDLE, PANEL_FOCUS, SKIN, installSkin, listCard, setBodyClass, setBundleLabel, toolbarAnchor } from '../../lib/gmail-dom/skin';
 import { BundleHeader } from '../../ui/header/BundleHeader';
 import { watchGmail } from '../../lib/gmail-dom/watch';
 import { installKeyLayer } from '../../lib/keys/controller';
 import { accountKey, loadAndPersist } from '../../lib/persist';
 import { persistLabelLog } from '../../lib/labelLog';
-import { activeKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel } from '../../lib/state';
+import { activeKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel, zone } from '../../lib/state';
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
 import '../../ui/header/header.css';
@@ -157,6 +157,7 @@ export default defineContentScript({
       setBundleLabel(b?.kind === 'label' ? (b.label ?? null) : null);
       placeHeader();
     });
+    effect(() => setBodyClass(PANEL_FOCUS, zone.value === 'panel'));
     effect(() => {
       header.shadowHost.dataset.theme = dark.value ? 'dark' : 'light';
     });

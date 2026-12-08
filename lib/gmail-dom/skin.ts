@@ -18,6 +18,8 @@ const STYLE_ID = 'gmail-bundles-skin';
 const DYN_ID = 'gmail-bundles-skin-label';
 export const SKIN = 'gb-skin';
 export const IN_BUNDLE = 'gb-in-bundle';
+/** Set while our bundles panel has keyboard focus: Gmail's list must not look like it has a cursor. */
+export const PANEL_FOCUS = 'gb-panel-focus';
 
 const CLIP =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7'/%3E%3C/svg%3E\")";
@@ -30,6 +32,7 @@ const CLIP =
 export type RowStyle = 'A' | 'B' | 'C';
 export const ROW_STYLE: RowStyle = 'B'; // Jay's pick, 2026-12-07
 const M = `body.${IN_BUNDLE} div[role="main"]`;
+const PF = `body.${IN_BUNDLE}.${PANEL_FOCUS} div[role="main"]`;
 const ROWS: Record<RowStyle, string> = {
   A: '',
   // Gmail's rows are flex boxes (tr display:flex, cells 20px tall), so the pill goes on the row
@@ -47,6 +50,9 @@ ${M} tr.zA.x7 { background: #d3e3fd !important; }
 ${M} tr.zA.x7 + tr.zA.x7 { border-top-left-radius: 0; border-top-right-radius: 0; }
 ${M} tr.zA.x7:has(+ tr.zA.x7) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 ${M} tr.zA.x7.btb { background: #c3d7fb !important; }
+/* Gmail keeps its cursor class on a row (often the first) after focus leaves the list. */
+${PF} tr.zA.btb:not(:hover):not(.x7) { background: transparent !important; }
+${PF} tr.zA.x7.btb { background: #d3e3fd !important; }
 ${M} tr.zA td.yX { position: relative; padding-left: 14px !important; }
 ${M} tr.zE td.yX::before {
   content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px;
@@ -58,6 +64,7 @@ ${M} tr.zA .y2 { color: #80868b !important; }
 ${M} tr.zA.btb { box-shadow: none !important; }
 ${M} tr.zA td.PF::before { display: none !important; }
 ${M} tr.zA.btb > td { background: #eaf1fb !important; }
+${PF} tr.zA.btb:not(.x7) > td { background: transparent !important; }
 `,
 };
 
