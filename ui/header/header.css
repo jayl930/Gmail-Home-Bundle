@@ -5,15 +5,20 @@
 /* One line: label dot, name, how many are new, then the bundle actions (Jay's pick, 2026-12-07). */
 .bh {
   display: flex; align-items: center; gap: 10px;
-  padding: 16px 20px 6px 22px; /* dot centred on Gmail's checkbox column */
+  /* Jay's pick A (2026-12-08): the icon sits in a 20px box centred on Gmail's
+     checkbox column, and the title starts on the star column. 18px below leaves
+     12px between the buttons and Gmail's "Showing most recent" pill. */
+  min-height: 60px; padding: 14px 20px 18px 16px;
   font: 14px/1.35 var(--font); color: var(--ink);
   -webkit-font-smoothing: antialiased;
   animation: bh-in 160ms var(--ease);
 }
-.bh.inset { padding-left: 30px; } /* row style B insets the list 8px */
+.bh.inset { padding-left: 24px; } /* row style B insets the list 8px */
 @keyframes bh-in { from { opacity: 0; } }
-.bh-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--sw, var(--ink-3)); }
-.bh-home { color: var(--ink-2); flex: none; }
+.bh-dot { width: 10px; height: 10px; margin: 0 5px; border-radius: 50%; flex: none; background: var(--sw, var(--ink-3)); }
+/* The house glyph is off-centre in its 17px box (2.7px in, 11.7px wide): these margins centre it in 20px. */
+.bh-home { color: var(--ink-2); flex: none; margin: 0 1.5px; }
+.bh-dot + h1, .bh-home + h1 { margin-left: 1px; }
 h1 {
   margin: 0; font: 600 20px/1.2 var(--font); letter-spacing: -0.01em; min-width: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -22,7 +27,7 @@ h1 {
 .bh-fill { flex: 1; }
 .bh-acts { display: flex; gap: 8px; flex: none; }
 .bh-btn {
-  height: 30px; padding: 0 8px 0 12px; border-radius: 15px;
+  height: 28px; padding: 0 8px 0 12px; border-radius: 14px;
   border: 0; background: var(--bg-hover); color: var(--ink);
   font: 500 12.5px var(--font); display: flex; align-items: center; gap: 8px; cursor: pointer;
   transition: background var(--t) var(--ease);
