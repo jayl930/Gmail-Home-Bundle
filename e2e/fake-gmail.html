@@ -11,8 +11,8 @@ tr.zA td{padding:6px;border-bottom:1px solid #eee}tr.btb{outline:2px solid red}.
 <div class="row"><div><nav role="navigation">Gmail nav</nav></div>
 <div class="col"><div role="main"><table class="F"><tbody id="tb"></tbody></table><div class="nH if reader" id="rd"><h2 class="hP">Subject</h2><div class="a3s">body</div></div></div></div></div>
 <script>
-const data=[['Stratechery','AI chips',['Newsletters'],1],['TLDR','Browsers',['Newsletters'],1],['Linear','3 issues',['Work'],1,1],['Priya','Roadmap',['Work','3.Projects/1. On prem/Hmsec'],0],['Stripe','Receipt',['Receipts'],0],['Mom','Flights',[],1]];
-const colors={Newsletters:'rgb(255, 214, 224)',Work:'rgb(179, 239, 211)',Receipts:'rgb(253, 224, 140)','3.Projects/1. On prem/Hmsec':'rgb(200,200,255)'};
+const data=[['Stratechery','AI chips',['Newsletters'],1],['TLDR','Browsers',['Newsletters'],1],['Linear','3 issues',['Work'],1,1],['Priya','Roadmap',['Work','3.Clients/1. Active/Acme'],0],['Stripe','Receipt',['Receipts'],0],['Mom','Flights',[],1]];
+const colors={Newsletters:'rgb(255, 214, 224)',Work:'rgb(179, 239, 211)',Receipts:'rgb(253, 224, 140)','3.Clients/1. Active/Acme':'rgb(200,200,255)'};
 // d[4]: newest email lacks the label, so Gmail's label search misses it (subject search finds it).
 function render(filter,subjects=[]){let rowsOut=data.filter(d=>!d[5]).filter(d=>!filter||subjects.includes(d[1])||(filter==='__none'?!d[2].length:d[2].includes(filter)&&!d[4]));
  const ps=+localStorage.getItem('fake-page-size')||0,pg=+((location.hash.match(/\/p(\d+)$/)||[])[1]||1),all=rowsOut.length;let pager=document.getElementById('pager');if(!pager){pager=document.createElement('div');pager.id='pager';pager.className='Dj';document.querySelector('[role=main]').prepend(pager)}pager.textContent='';

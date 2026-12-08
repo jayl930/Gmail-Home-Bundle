@@ -214,7 +214,7 @@ function Bundles() {
       <Switch label="Show a No label bundle" note="Inbox mail with no label of yours." on={s.showNoLabel} onChange={(v) => setSettings({ showNoLabel: v })} />
       <Choice
         label="Nested labels"
-        note={'For labels like "Projects/Hmsec"'}
+        note={'For labels like "Clients/Acme"'}
         value={s.nested ?? 'leaf'}
         options={[
           { v: 'leaf', label: 'A bundle each' },
@@ -364,12 +364,15 @@ function Home() {
           </li>
         ))}
       </ul>
+      <div class="examples" aria-label="Example searches">
+        <span>Examples</span>
+        {['is:starred', 'label:to-reply', 'from:boss@acme.com'].map((q) => (
+          <code key={q}>{q}</code>
+        ))}
+      </div>
       <button class="btn tonal" onClick={() => set([...home, { id: `s${Date.now().toString(36)}`, name: 'New section', query: '' }])}>
         Add section
       </button>
-      <p class="note top">
-        Examples: <code>is:starred</code>, <code>is:important in:inbox</code>, <code>label:to-reply</code>, <code>from:boss@company.com is:unread</code>
-      </p>
     </section>
   );
 }

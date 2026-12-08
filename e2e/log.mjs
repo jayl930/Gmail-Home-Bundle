@@ -6,7 +6,7 @@ await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'tex
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.goto('https://mail.google.com/mail/u/0/#inbox'); await page.waitForTimeout(2500);
 // Move "Roadmap" from Work to Receipts, and add Newsletters to "Flights"
-await page.evaluate(() => { data[3][2] = ['Receipts', '3.Projects/1. On prem/Hmsec']; route(); });
+await page.evaluate(() => { data[3][2] = ['Receipts', '3.Clients/1. Active/Acme']; route(); });
 await page.waitForTimeout(800);
 await page.evaluate(() => { data[5][2] = ['Newsletters']; route(); });
 await page.waitForTimeout(800);
