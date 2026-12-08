@@ -537,6 +537,16 @@ function pruneIncluded(rows: RowData[]) {
   if (changed) settings.value = { ...s, include: next };
 }
 
+let onMutation: (() => void) | null = null;
+/**
+ * Runs in the observer itself, before the browser paints. Gmail swaps the
+ * list's container when it navigates, and the bundle header lived in the
+ * old one for a frame (a one-frame blink, 2026-12-08); a rAF was too late.
+ */
+export function setOnMutation(fn: (() => void) | null) {
+  onMutation = fn;
+}
+
 export function watchGmail(onChange?: () => void): () => void {
   let raf = 0;
   const schedule = () => {
@@ -550,7 +560,10 @@ export function watchGmail(onChange?: () => void): () => void {
   rescan = schedule;
   setBeforeGo((to) => markNav(to));
   let observed: Element | null = null;
-  const mo = new MutationObserver(schedule);
+  const mo = new MutationObserver(() => {
+    onMutation?.();
+    schedule();
+  });
   const attach = () => {
     const main = document.querySelector('div[role="main"]');
     if (main && main !== observed) {
