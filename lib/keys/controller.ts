@@ -1,0 +1,357 @@
+/**
+ * Arrow-key layer over Gmail's list and reader.
+ *
+ * Rules (see README):
+ * - Listen after Gmail: window, bubble phase. If Gmail handled a key
+ *   (defaultPrevented) or stopped it, we never see it or we leave it alone.
+ * - Never act in text fields, compose, search, menus or dialogs.
+ * - Never reorder Gmail's rows: we move Gmail's own cursor by sending it j/k.
+ * - Keys we send are untrusted events, and we ignore untrusted events, so
+ *   there is no loop.
+ * The panel handles its own keys inside its shadow root.
+ */
+import { SEL, q, visibleRows } from '../gmail-dom/selectors';
+import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
+import { scrollers, sendPageKey } from '../probe/observe';
+import { dbg } from '../debug';
+import { archiveBundle, deleteBundle } from './bundleArchive';
+import { fillLabel } from './relabel';
+import { setOnMissed } from '../gmail-dom/watch';
+import { restoreDropped } from '../gmail-dom/watch';
+import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, readerOpen, splitView, zone } from '../state';
+
+const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'menu', 'menuitem', 'spinbutton', 'slider']);
+
+export function isTypingTarget(e: Event): boolean {
+  for (const n of e.composedPath()) {
+    if (!(n instanceof HTMLElement)) continue;
+    const tag = n.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || n.isContentEditable) return true;
+    const role = n.getAttribute('role');
+    if (role && (TYPING_ROLES.has(role) || role === 'dialog' || role === 'alertdialog')) return true;
+  }
+  return false;
+}
+
+/**
+ * The scrollable area of the open email: the nearest scrolling ancestor of its
+ * subject (full view: `.Tm.aeJ`, verified 2026-12-07). Found by overflow style,
+ * not by content height, so it is found for short emails too.
+ */
+function readerScroller(): HTMLElement | null {
+  const reader = readerRoot();
+  if (!reader) return null;
+  const start = (reader.querySelector<HTMLElement>('h2.hP') ?? q('messageBody', reader) ?? reader) as HTMLElement;
+  for (let n: HTMLElement | null = start; n && n !== document.body; n = n.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) return n;
+  }
+  return scrollers().find((s) => s !== document.scrollingElement && s.contains(start)) ?? null;
+}
+
+function focusInReader(): boolean {
+  const reader = readerRoot();
+  const a = document.activeElement;
+  return !!reader && !!a && a !== document.body && (reader.contains(a) || !!readerScroller()?.contains(a));
+}
+
+/** Close the open email the way Gmail does (u): back to the list, or empty the split pane. */
+function closeEmail() {
+  sendPageKey('u', 'KeyU', 85, false, 'body');
+  zone.value = 'list';
+  setTimeout(focusGmailList, 150);
+}
+
+/** Put focus on Gmail's page (not an input) so Gmail's shortcuts apply. */
+export function focusGmailList() {
+  const a = document.activeElement as HTMLElement | null;
+  if (a && a !== document.body) a.blur();
+  zone.value = 'list';
+  // Gmail keeps focus on its cursor row; put it back there so Gmail's own keys work.
+  const focusRow = () => {
+    const row = visibleRows().find((r) => r.matches(SEL.cursorRow.join(','))) ?? visibleRows()[0];
+    row?.focus({ preventScroll: true });
+    return !!row;
+  };
+  if (!focusRow()) setTimeout(focusRow, 400);
+}
+
+/** Move focus into the open email so arrows scroll it. */
+export function focusReader(): boolean {
+  const s = readerScroller();
+  if (!s) return false;
+  if (!s.hasAttribute('tabindex')) s.setAttribute('tabindex', '-1');
+  s.focus({ preventScroll: true });
+  zone.value = 'reader';
+  return document.activeElement === s;
+}
+
+/** Read live from the page: the readerOpen/splitView signals can lag a frame behind Gmail. */
+function currentZone(): 'list' | 'reader' {
+  if (!emailOpen()) return 'list';
+  if (!splitPane() || !visibleRows().length) return 'reader';
+  return focusInReader() ? 'reader' : 'list';
+}
+
+function afterOpen() {
+  // Gmail opens the email a moment later; then move focus into it.
+  let tries = 0;
+  const tick = () => {
+    if (emailOpen() && focusReader()) return;
+    if (++tries < 20) setTimeout(tick, 100);
+  };
+  setTimeout(tick, 120);
+}
+
+const SCROLL_STEP = 96;
+
+/*
+ * Quick presses add up: a smooth scroll that is still running would be
+ * restarted from where it is by a plain scrollBy, so a fast ↓↓↓ moved one
+ * step. Keep the target and add each press to it.
+ */
+let scrollGoal: { el: HTMLElement; top: number; at: number } | null = null;
+function scrollReader(s: HTMLElement, step: number, repeat: boolean) {
+  const max = s.scrollHeight - s.clientHeight;
+  const moving = scrollGoal && scrollGoal.el === s && performance.now() - scrollGoal.at < 450 && Math.abs(s.scrollTop - scrollGoal.top) > 1;
+  const from = moving ? scrollGoal!.top : s.scrollTop;
+  const top = Math.max(0, Math.min(max, from + step));
+  scrollGoal = { el: s, top, at: performance.now() };
+  s.scrollTo({ top, behavior: repeat ? 'auto' : 'smooth' });
+}
+
+/** Any row ticked in Gmail's list (then e is Gmail's own: archive the selection). */
+function anyRowChecked(): boolean {
+  return visibleRows().some((r) => r.querySelector('[role="checkbox"][aria-checked="true"]'));
+}
+
+/** A Gmail menu, popup or dialog is showing: Esc belongs to it. */
+function popupOpen(): boolean {
+  return [...document.querySelectorAll<HTMLElement>('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')].some(
+    (n) => n.offsetParent !== null && n.getBoundingClientRect().height > 0,
+  );
+}
+
+function describeTarget(e: Event): string {
+  const t = e.composedPath()[0] as HTMLElement | undefined;
+  if (!t || !t.tagName) return String(t);
+  const role = t.getAttribute?.('role');
+  return t.tagName.toLowerCase() + (role ? `[role=${role}]` : '') + (t.className && typeof t.className === 'string' ? '.' + t.className.split(/\s+/).slice(0, 3).join('.') : '');
+}
+
+export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void }): () => void {
+  setOnMissed(fillLabel);
+  const seen = new WeakSet<Event>();
+  const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', opts.toggleKey]);
+  const log = (e: KeyboardEvent, what: string) => {
+    if (ARROWS.has(e.key)) dbg('key', e.key, '→', what, '| target:', describeTarget(e), '| zone:', zone.peek());
+  };
+  const onKey = (e: KeyboardEvent) => {
+    // We listen on both document and window (after Gmail on each); act once.
+    if (seen.has(e)) return;
+    seen.add(e);
+    if (!e.isTrusted) return;
+    if (keyLayerPaused.value) return log(e, 'skipped: probe running');
+    if (e.defaultPrevented) return log(e, 'skipped: Gmail handled it');
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isTypingTarget(e)) return log(e, 'skipped: typing target');
+    // Events from inside our panel are the panel's business.
+    if (e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.gbHost !== undefined)) return;
+    log(e, `handling (reader ${readerOpen.value ? 'open' : 'closed'}, split ${splitView.value}, rows ${visibleRows().length})`);
+
+    if (e.key === opts.toggleKey && !e.shiftKey) {
+      e.preventDefault();
+      opts.onToggle();
+      return;
+    }
+    if (e.shiftKey) return;
+
+    const z = currentZone();
+    zone.value = z;
+    if (z === 'list') {
+      if (!visibleRows().length) return;
+      switch (e.key) {
+        case 'ArrowDown':
+          e.preventDefault();
+          sendPageKey('j', 'KeyJ', 74, false, 'body');
+          return;
+        case 'ArrowUp':
+          e.preventDefault();
+          sendPageKey('k', 'KeyK', 75, false, 'body');
+          return;
+        case 'ArrowRight':
+          e.preventDefault();
+          sendPageKey('o', 'KeyO', 79, false, 'body');
+          afterOpen();
+          return;
+        case 'Enter':
+          // Gmail opens on Enter itself; we only follow focus into the email.
+          afterOpen();
+          return;
+        case 'Escape':
+          // Split view with an email open and focus on the list: close it.
+          if (!emailOpen()) return;
+          e.preventDefault();
+          closeEmail();
+          return;
+        case 'ArrowLeft':
+          e.preventDefault();
+          expandPanel();
+          focusPanel();
+          return;
+      }
+    } else {
+      switch (e.key) {
+        case 'ArrowDown':
+        case 'ArrowUp': {
+          const s = readerScroller();
+          if (!s) return;
+          if (s.contains(document.activeElement)) return; // the browser scrolls it natively
+          e.preventDefault();
+          s.scrollBy({ top: e.key === 'ArrowDown' ? SCROLL_STEP : -SCROLL_STEP, behavior: 'smooth' });
+          return;
+        }
+        case 'ArrowLeft':
+        case 'Escape':
+          e.preventDefault();
+          closeEmail();
+          return;
+      }
+    }
+  };
+  /*
+   * The exceptions to "after Gmail". Gmail treats its list as a grid (← and →
+   * move between cells, ← from the first cell jumps to its sidebar) and it
+   * eats ↑ ↓ Esc on an open email's heading. So we see these first:
+   * - ← closes an open email, else goes to our panel.
+   * - → in the list opens the email under Gmail's cursor.
+   * - In an open email: ↑ ↓ scroll it, Esc closes it.
+   * Never in fields, menus or dialogs, and never in Gmail's sidebar.
+   */
+  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e', 'E', 'd', 'D', '#']);
+  const onCapture = (e: KeyboardEvent) => {
+    if (!CAPTURED.has(e.key) || !e.isTrusted || keyLayerPaused.value) return;
+    const bundleKey = /^[eEdD]$/.test(e.key) && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (bundleKey) {
+      // Shift+E in a bundle's list: archive the whole bundle. Shift+D: move it to Trash.
+      if (isTypingTarget(e)) return;
+      const t = e.composedPath()[0];
+      const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]'));
+      const b = bundles.peek().find((x) => x.key === activeKey.peek());
+      if (!inList) return;
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      // Never let Gmail see a shifted e: some builds treat it as plain e.
+      if (!b || b.kind === 'home') return log(e, 'claimed: Shift+E outside a bundle, ignored');
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      log(e, 'claimed before Gmail: clear bundle');
+      void (e.key.toLowerCase() === 'd' ? deleteBundle(b) : archiveBundle(b));
+      return;
+    }
+    if (e.key === '#' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e)) {
+      // Like e: with no row ticked, delete the row under the cursor.
+      const t = e.composedPath()[0];
+      const row = t instanceof Element ? t.closest('tr.zA') : null;
+      if (emailOpen() || !row || anyRowChecked()) return;
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      log(e, 'claimed before Gmail: delete cursor row');
+      sendPageKey('x', 'KeyX', 88, false, 'active');
+      sendPageKey('#', 'Digit3', 51, true, 'active');
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (isTypingTarget(e)) return;
+    if (e.composedPath().some((n) => n instanceof HTMLElement && (n.dataset.gbHost !== undefined || n.getAttribute('role') === 'navigation'))) return;
+    const claim = (what: string) => {
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      log(e, 'claimed before Gmail: ' + what);
+    };
+    const open = emailOpen();
+
+    if (e.key === 'e') {
+      // Gmail's e in the list needs a selected row ("No conversations
+      // selected"). With none selected, archive the row under the cursor:
+      // select it (x), then e. Gmail removes it and keeps the cursor here.
+      const t = e.composedPath()[0];
+      const row = t instanceof Element ? t.closest('tr.zA') : null;
+      if (open || !row || anyRowChecked()) return;
+      claim('archive cursor row');
+      sendPageKey('x', 'KeyX', 88, false, 'active');
+      sendPageKey('e', 'KeyE', 69, false, 'active');
+      return;
+    }
+
+    if (e.key === 'ArrowLeft') {
+      // An open email always closes first, wherever focus is (list or pane).
+      // Only with no email open does ← go on to the panel.
+      if (open) {
+        claim('close email');
+        closeEmail();
+        return;
+      }
+      // From the list, or from nowhere in particular (an empty result leaves
+      // focus on the page body). Elsewhere, Gmail keeps its own ←.
+      const t = e.composedPath()[0];
+      const fromPage = t === document.body || t === document.documentElement;
+      if (!fromPage && !(t instanceof Element && t.closest('div[role="main"]'))) return;
+      claim('focus panel');
+      expandPanel();
+      focusPanel();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      if (!open || popupOpen()) return;
+      claim('close email');
+      closeEmail();
+      return;
+    }
+
+    const z = currentZone();
+    zone.value = z;
+    if (e.key === 'ArrowRight') {
+      if (z !== 'list' || !visibleRows().length) return;
+      claim('open email');
+      sendPageKey('o', 'KeyO', 79, false, 'active');
+      afterOpen();
+      return;
+    }
+
+    // ↑ ↓ in an open email scroll it. In the list, Gmail moves its own cursor.
+    if (!open || z !== 'reader') return;
+    const s = readerScroller();
+    if (!s) return;
+    claim('scroll email');
+    scrollReader(s, e.key === 'ArrowDown' ? SCROLL_STEP : -SCROLL_STEP, e.repeat);
+  };
+  window.addEventListener('keydown', onCapture, true);
+
+  // Gmail's Undo: z, or the Undo link in its toast.
+  const onUndoKey = (e: KeyboardEvent) => {
+    if (e.key === 'z' && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingTarget(e)) setTimeout(restoreDropped, 300);
+  };
+  const onUndoClick = (e: MouseEvent) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (t?.closest('#link_undo') || (t?.closest('[role="alert"]') && t.textContent?.trim() === 'Undo')) setTimeout(restoreDropped, 300);
+  };
+  window.addEventListener('keydown', onUndoKey, true);
+  document.addEventListener('click', onUndoClick, true);
+
+  // Bubble phase only, so Gmail's own handlers run first. Document as well as
+  // window, in case Gmail stops propagation at the document.
+  document.addEventListener('keydown', onKey, false);
+  window.addEventListener('keydown', onKey, false);
+  return () => {
+    window.removeEventListener('keydown', onCapture, true);
+    window.removeEventListener('keydown', onUndoKey, true);
+    document.removeEventListener('click', onUndoClick, true);
+    document.removeEventListener('keydown', onKey, false);
+    window.removeEventListener('keydown', onKey, false);
+  };
+}

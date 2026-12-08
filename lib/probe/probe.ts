@@ -6,6 +6,7 @@
  */
 import { SEL, whichMatched, visibleRows, q, isVisible } from '../gmail-dom/selectors';
 import { readVisibleRows } from '../gmail-dom/rows';
+import { findSlot, mainAncestry } from '../gmail-dom/layout';
 import { accountIndex, bundleQuery, go, NO_LABEL_QUERY, searchHash, type LabelForm } from '../gmail-dom/nav';
 import {
   describe,
@@ -50,6 +51,9 @@ export function checkEnvironment(log: Log) {
       ua: navigator.userAgent.replace(/^.*(Chrome\/[\d.]+).*$/, '$1'),
       darkScheme: matchMedia('(prefers-color-scheme: dark)').matches,
       bodyBg: getComputedStyle(document.body).backgroundColor,
+      panelSlotFound: !!findSlot(),
+      mainAncestry: mainAncestry(),
+      title: document.title.replace(/[^\s@]+@[^\s@]+/g, '[address]'),
     },
   });
 }

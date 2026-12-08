@@ -7,15 +7,27 @@ export interface ThreadRow {
   senders: string[];
   subject: string;
   labels: string[];
+  /** Background colour of each label chip, as Gmail draws it. */
+  labelColors: Record<string, string>;
   el: HTMLElement;
 }
 
 /** Labels Gmail shows as chips but that are not user labels. */
-const SYSTEM_CHIPS = new Set(['Inbox', 'Important', 'Starred', 'Sent', 'Drafts', 'Spam', 'Trash']);
+export const SYSTEM_CHIPS = new Set(['Inbox', 'Important', 'Starred', 'Sent', 'Drafts', 'Spam', 'Trash']);
 
 export function labelName(chip: Element): string {
   const t = (chip.getAttribute('title') || chip.textContent || '').trim();
   return t;
+}
+
+/** First non-transparent background on the chip or its wrapper. */
+function chipColor(chip: Element): string {
+  let n: Element | null = chip;
+  for (let i = 0; n && i < 3; i++, n = n.parentElement) {
+    const c = getComputedStyle(n).backgroundColor;
+    if (c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+  }
+  return '';
 }
 
 export function parseRow(el: HTMLElement): ThreadRow {
@@ -25,7 +37,13 @@ export function parseRow(el: HTMLElement): ThreadRow {
     .map((s) => s.getAttribute('name') || s.textContent || '')
     .map((s) => s.trim())
     .filter(Boolean);
-  const labels = [...new Set(qa('labelChip', el).map(labelName).filter((n) => n && !SYSTEM_CHIPS.has(n)))];
+  const labelColors: Record<string, string> = {};
+  for (const chip of qa('labelChip', el)) {
+    const n = labelName(chip);
+    if (!n || SYSTEM_CHIPS.has(n) || labelColors[n]) continue;
+    labelColors[n] = chipColor(chip);
+  }
+  const labels = Object.keys(labelColors);
   const imp = q('important', el);
   return {
     id,
@@ -34,6 +52,7 @@ export function parseRow(el: HTMLElement): ThreadRow {
     senders: [...new Set(senders)],
     subject: (q('subject', el)?.textContent || '').trim(),
     labels,
+    labelColors,
     el,
   };
 }

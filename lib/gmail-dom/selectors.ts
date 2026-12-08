@@ -11,6 +11,8 @@ export const SEL = {
   main: ['div[role="main"]'],
   /** One conversation row in a thread list. */
   row: ['tr.zA', 'div[role="main"] tr[role="row"]'],
+  /** Gmail's keyboard cursor row (what j/k and ↑↓ move). Confirmed on real Gmail 2026-12-06. */
+  cursorRow: ['tr.zA.btb'],
   /** Row is unread. */
   unread: ['.zE'],
   /** Element in a row that carries the thread id. */
