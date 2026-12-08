@@ -24,9 +24,19 @@ await page.goto('https://mail.google.com/mail/u/0/#search/in%3Ainbox+label%3Awor
 await page.evaluate(() => location.hash = '#inbox'); await page.waitForTimeout(3600);
 console.log('fresh  ', await panel(page));
 await page.evaluate(() => location.hash = '#search/in%3Ainbox+label%3Awork'); await page.waitForTimeout(3600);
-await page.evaluate(() => document.querySelector('gmail-bundles-panel').shadowRoot.querySelector('.coverage button').click());
+console.log('scan btn', await page.evaluate(() => document.querySelector('gmail-bundles-panel').shadowRoot.querySelector('.coverage button') ? 'STILL THERE' : 'gone'));
+// Shift+S in the panel must do nothing now.
+await page.evaluate(() => document.querySelector('gmail-bundles-panel').shadowRoot.querySelector('.bun').focus());
+await page.keyboard.press('Shift+S'); await page.waitForTimeout(600);
+console.log('shift+S', decodeURIComponent(await page.evaluate(() => location.hash)), await page.evaluate(() => document.getElementById('gb-arch-note')?.textContent ?? 'no note'));
+// Let the fixture's missed-label fill finish first (it holds the same busy flag).
+for (let i = 0; i < 60 && await page.evaluate(() => !!document.querySelector('gmail-bundles-panel').shadowRoot.querySelector('button.refresh').disabled); i++) await page.waitForTimeout(250);
+await page.waitForTimeout(500);
+console.log('before ', decodeURIComponent(await page.evaluate(() => location.hash)));
+// The one Refresh button reads every page.
+await page.evaluate(() => document.querySelector('gmail-bundles-panel').shadowRoot.querySelector('button.refresh').click());
 const hs = []; for (let i = 0; i < 70; i++) { hs.push(await page.evaluate(() => decodeURIComponent(location.hash).slice(0, 22) + (document.getElementById('gb-arch-note')?.textContent ?? ''))); await page.waitForTimeout(200); }
-console.log('scan   ', [...new Set(hs)].join(' -> '));
+console.log('refresh', [...new Set(hs)].join(' -> '));
 console.log('after  ', await panel(page));
 console.log('errors', errs);
 await ctx2.close();
