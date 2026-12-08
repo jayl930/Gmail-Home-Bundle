@@ -69,5 +69,6 @@ export function isVisible(el: Element): boolean {
 
 /** Thread rows of the list Gmail is showing now (Gmail keeps hidden lists around). */
 export function visibleRows(): HTMLElement[] {
-  return qa('row').filter(isVisible) as HTMLElement[];
+  // Not our snapshot's copies of Gmail's rows (lib/gmail-dom/snapshot).
+  return qa('row').filter((r) => isVisible(r) && !r.closest('#gb-snap')) as HTMLElement[];
 }

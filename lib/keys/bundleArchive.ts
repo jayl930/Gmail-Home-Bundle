@@ -8,18 +8,19 @@ import type { Bundle } from '../bundles/group';
 import { go, searchHash } from '../gmail-dom/nav';
 import { emailOpen } from '../gmail-dom/reader';
 import { visibleRows } from '../gmail-dom/selectors';
-import { listLoading, markArchived } from '../gmail-dom/watch';
+import { listLoading, markArchived, undoToast } from '../gmail-dom/watch';
 import { readVisibleRows } from '../gmail-dom/rows';
 import { sendPageKey } from '../probe/observe';
 import { activeKey, bundles, leaving, prefs } from '../state';
 import { dbg } from '../debug';
+import { dropSnapshot, onSwap, riseSnapshot, snapshotUp } from '../gmail-dom/snapshot';
 
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function until(ok: () => boolean, ms: number): Promise<boolean> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (ok()) return true;
-    await wait(80);
+    await wait(20);
   }
   return ok();
 }
@@ -39,14 +40,14 @@ function installStyle() {
   if (document.getElementById(STYLE_ID)) return;
   const st = document.createElement('style');
   st.id = STYLE_ID;
-  const rise = Array.from({ length: 12 }, (_, i) => `body.${IN} div[role="main"] tr.zA:nth-child(${i + 1}){animation-delay:${i * 22}ms}`).join('\n');
+  const rise = Array.from({ length: 12 }, (_, i) => `body.${IN} div[role="main"]:not(#gb-snap) tr.zA:nth-child(${i + 1}){animation-delay:${i * 22}ms}`).join('\n');
   st.textContent = `
-body.${OUT} div[role="main"] tr.zA {
+body.${OUT} div[role="main"]:not(#gb-snap) tr.zA {
   transition: opacity 160ms ease, transform 240ms cubic-bezier(.3,0,.8,.15);
   opacity: 0 !important; transform: translateX(32px);
   pointer-events: none;
 }
-body.${OUT} div[role="main"] td.TC,
+body.${OUT} div[role="main"]:not(#gb-snap) td.TC,
 body.${OUT} [gh="tm"] > * { opacity: 0 !important; transition: opacity 120ms ease; }
 body.${IN} [gh="tm"] > * { transition: opacity 200ms ease; }
 #gb-arch-note {
@@ -59,11 +60,11 @@ body.${IN} [gh="tm"] > * { transition: opacity 200ms ease; }
 #gb-arch-note i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e6f4ea; color: #137333; font-style: normal; font-size: 13px; }
 @media (prefers-color-scheme: dark) { #gb-arch-note { color: #bdc1c6; } #gb-arch-note i { background: #1e3a2a; color: #81c995; } }
 @keyframes gb-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-body.${IN} div[role="main"] tr.zA { animation: gb-rise 260ms cubic-bezier(.2,0,0,1) both; }
+body.${IN} div[role="main"]:not(#gb-snap) tr.zA { animation: gb-rise 260ms cubic-bezier(.2,0,0,1) both; }
 ${rise}
 @media (prefers-reduced-motion: reduce) {
-  body.${OUT} div[role="main"] tr.zA { transition: none; transform: none; }
-  body.${IN} div[role="main"] tr.zA { animation: none; }
+  body.${OUT} div[role="main"]:not(#gb-snap) tr.zA { transition: none; transform: none; }
+  body.${IN} div[role="main"]:not(#gb-snap) tr.zA { animation: none; }
 }`;
   document.head.append(st);
 }
@@ -105,7 +106,7 @@ export function setNoteText(text: string) {
   const span = note?.querySelector('span');
   if (span) span.textContent = text;
 }
-function hideNote() {
+export function hideNote() {
   const n = note;
   note = null;
   if (!n) return;
@@ -116,6 +117,27 @@ function hideNote() {
 
 function clearRowStyles() {
   for (const r of visibleRows()) r.style.removeProperty('transition-delay');
+}
+
+/*
+ * The next list is already on screen as a snapshot (lib/gmail-dom/snapshot):
+ * let it rise in now, and when Gmail's real rows replace it, show them as
+ * they are, with no second motion.
+ */
+export function handOffToSnapshot() {
+  hideNote();
+  riseSnapshot();
+  const off = onSwap(() => {
+    off();
+    clearRowStyles();
+    document.body.classList.remove(OUT);
+  });
+}
+
+/** Finish a hand-off: Gmail's list is there, so the snapshot goes now if it hasn't. */
+export function endHandOff() {
+  if (snapshotUp()) dropSnapshot(true);
+  else if (document.body.classList.contains(OUT)) rowsIn();
 }
 
 /** Let the next list rise in, then drop the classes. */
@@ -140,12 +162,17 @@ export interface ArchiveResult {
 
 export type ClearAction = 'archive' | 'delete';
 
-/** Archive every conversation in the bundle (Gmail's e). */
-export const archiveBundle = (b: Bundle) => clearBundle(b, 'archive');
-/** Move every conversation in the bundle to Trash (Gmail's #). Undo works the same. */
-export const deleteBundle = (b: Bundle) => clearBundle(b, 'delete');
+export interface ClearOpts {
+  /** Told the next bundle as soon as Gmail has taken the key, before its list loads. */
+  onNext?: (next: Bundle | null) => void;
+}
 
-async function clearBundle(b: Bundle, how: ClearAction): Promise<ArchiveResult | null> {
+/** Archive every conversation in the bundle (Gmail's e). */
+export const archiveBundle = (b: Bundle, opts: ClearOpts = {}) => clearBundle(b, 'archive', opts);
+/** Move every conversation in the bundle to Trash (Gmail's #). Undo works the same. */
+export const deleteBundle = (b: Bundle, opts: ClearOpts = {}) => clearBundle(b, 'delete', opts);
+
+async function clearBundle(b: Bundle, how: ClearAction, opts: ClearOpts = {}): Promise<ArchiveResult | null> {
   if (busy || b.kind === 'home') return null;
   busy = true;
   try {
@@ -164,7 +191,11 @@ async function clearBundle(b: Bundle, how: ClearAction): Promise<ArchiveResult |
     // Gmail's keys go to the focused list; start from a clean selection.
     (rows.find((r) => r.classList.contains('btb')) ?? rows[0])?.focus({ preventScroll: true });
     const index = bundles.peek().findIndex((x) => x.key === b.key);
-    await rowsOut(rows);
+    // Select while the rows slide out: they are already fading, so Gmail's
+    // ticks never show, and the wait for select-all overlaps the motion.
+    const out = rowsOut(rows);
+    // Ticks take ~40ms to show; by then the rows are all but gone.
+    if (!reduced()) await wait(100);
     if (rows.some(checked)) {
       sendPageKey('*', 'Digit8', 56, true);
       sendPageKey('n', 'KeyN', 78);
@@ -174,18 +205,22 @@ async function clearBundle(b: Bundle, how: ClearAction): Promise<ArchiveResult |
     sendPageKey('a', 'KeyA', 65);
     if (!(await until(() => visibleRows().length > 0 && visibleRows().every(checked), 1500))) {
       dbg('archive bundle: select all did not take');
+      await out;
       rowsIn();
       return null;
     }
     const ids = readVisibleRows().map((r) => r.id).filter((x): x is string => !!x);
+    const toastBefore = undoToast();
     if (how === 'delete') sendPageKey('#', 'Digit3', 51, true);
     else sendPageKey('e', 'KeyE', 69);
     showNote(`${b.name} ${how === 'delete' ? 'moved to Trash' : 'archived'}`);
-    // One page is the whole bundle: don't wait for Gmail's round trip to
-    // empty the list (most of a second); start loading the next bundle as
-    // soon as Gmail has taken the key. With more pages, wait and see.
+    // One page is the whole bundle: move on as soon as Gmail has taken the
+    // key (its Undo toast shows in ~30ms) rather than waiting for the list
+    // to empty. With more pages, wait and see what is left.
     const whole = n < 50;
-    await until(() => visibleRows().length < n, whole ? 250 : 4000);
+    const taken = () => visibleRows().length < n || (undoToast() !== '' && undoToast() !== toastBefore);
+    await until(whole ? taken : () => visibleRows().length < n, whole ? 250 : 4000);
+    await out;
     dbg(how, 'bundle', b.key, n);
 
     const left = whole ? 0 : visibleRows().length;
@@ -204,9 +239,16 @@ async function clearBundle(b: Bundle, how: ClearAction): Promise<ArchiveResult |
         }
       }
       const target = next;
+      opts.onNext?.(target);
       go(target ? searchHash(target.query) : '#inbox');
+      const snap = snapshotUp();
+      if (snap) handOffToSnapshot();
       // Keep the old list hidden until the next one is on screen.
       await until(() => !listLoading() && (target ? activeKey.peek() === target.key : true) && visibleRows().length > 0, 3000);
+      if (snap) {
+        endHandOff();
+        return { archived: n - left, more: n >= 50, next };
+      }
     }
     rowsIn();
     return { archived: n - left, more: n >= 50, next };

@@ -8,6 +8,7 @@ import { batch } from '@preact/signals';
 import { visibleRows } from './selectors';
 import { emailOpen, holdReader, readerRoot, splitPane, syncEmptyPane, watchPicks } from './reader';
 import { markReadOnOpen } from './markRead';
+import { capture, captureSoon, checkSwap, noteFrame, showSnapshot, snapshotUp } from './snapshot';
 import { readVisibleRows, SYSTEM_CHIPS } from './rows';
 import { sawLabels } from '../labelLog';
 import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
@@ -76,13 +77,28 @@ function viewSig(): string {
 function markNav(to = location.hash) {
   const here = listHash(to);
   if (here === lastList) return;
+  // Keep a copy of the list we are leaving, unless Gmail never drew it.
+  if (staleSig === null && !emailOpen()) capture(lastList, !isInboxView(lastList));
   lastList = here;
+  const key = keyForHash(to);
+  if (key && showSnapshot(key, here)) pollWhileSnapshot();
   seenInView.clear();
   staleSig = viewSig();
   staleUntil = Date.now() + 3000;
 }
 
 let rescan: () => void = () => {};
+
+/*
+ * Gmail sometimes brings back a list it drew before without any change our
+ * observer sees, so a snapshot could sit there until the 3s stale timeout.
+ * While one is up, look every 40ms.
+ */
+let snapPoll: ReturnType<typeof setInterval> | undefined;
+function pollWhileSnapshot() {
+  clearInterval(snapPoll);
+  snapPoll = setInterval(() => (snapshotUp() ? rescan() : clearInterval(snapPoll)), 40);
+}
 let rescanTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Gmail is still showing the previous list after a navigation. */
@@ -147,6 +163,12 @@ function read() {
       // Otherwise Gmail is still loading: keep the last counts.
     }
   });
+  const ready = !stale && (rowsVisible || open || gmailSaysNoResults());
+  checkSwap(ready);
+  if (ready && rowsVisible && !open) {
+    if (key) noteFrame();
+    captureSoon(listHash(), !isInboxView());
+  }
 }
 
 /*
@@ -461,7 +483,7 @@ function openThreadId(): string | null {
 }
 
 /** The text of Gmail's toast while it offers Undo; '' when there is none. */
-function undoToast(): string {
+export function undoToast(): string {
   const l = document.getElementById('link_undo');
   if (!l || l.offsetParent === null) return '';
   return (l.closest('[role="alert"]') ?? l.parentElement)?.textContent ?? 'undo';
