@@ -41,6 +41,12 @@ let planKey = '';
 let plan: SectionPlan[] = [];
 let tbody: HTMLElement | null = null;
 let headSig = '';
+/**
+ * Section each row was put in, by thread id, while this list is shown. Gmail
+ * keeps a row on screen after you unstar or relabel it (until it searches
+ * again), so the row stays in the card it was in instead of jumping to Other.
+ */
+const placed = new Map<string, string>();
 /** Rows in the order they show. */
 let shown: HTMLElement[] = [];
 
@@ -123,6 +129,7 @@ function planFor(): SectionPlan[] {
   if (k !== planKey) {
     planKey = k;
     plan = planSections(home);
+    placed.clear();
   }
   return plan;
 }
@@ -141,6 +148,11 @@ function clearRow(r: HTMLElement) {
   r.firstElementChild?.removeAttribute('data-gbh-count');
 }
 
+function threadKey(r: HTMLElement): string | null {
+  const el = r.querySelector('[data-thread-id],[data-legacy-thread-id]');
+  return el?.getAttribute('data-thread-id') ?? el?.getAttribute('data-legacy-thread-id') ?? null;
+}
+
 function teardown() {
   if (!tbody) return;
   dbg('home sections off');
@@ -148,6 +160,7 @@ function teardown() {
   for (const t of document.querySelectorAll('.gbh-tbody')) t.classList.remove('gbh-tbody');
   for (const t of document.querySelectorAll('.gbh-table')) t.classList.remove('gbh-table');
   tbody = null;
+  placed.clear();
   shown = [];
   headSig = '';
   document.body.classList.remove(HOME_ON);
@@ -176,8 +189,20 @@ export function syncHome() {
   const groups: Group[] = p.map((s) => ({ id: s.id, name: s.name, rows: [] }));
   const other: Group = { id: OTHER_ID, name: 'Other', rows: [] };
   for (const r of rows) {
-    const i = sectionOf(p, rowFacts(r));
-    (i < 0 ? other : groups[i]!).rows.push(r);
+    const facts = rowFacts(r);
+    const id = threadKey(r);
+    const was = id ? placed.get(id) : undefined;
+    let g = was === undefined ? undefined : was === OTHER_ID ? other : groups.find((x) => x.id === was);
+    if (!g) {
+      const i = sectionOf(p, facts);
+      g = i < 0 ? other : groups[i]!;
+      if (id) placed.set(id, g.id);
+    }
+    g.rows.push(r);
+  }
+  if (placed.size > rows.length * 2) {
+    const ids = new Set(rows.map(threadKey));
+    for (const k of placed.keys()) if (!ids.has(k)) placed.delete(k);
   }
   const live = [...groups, other].filter((g) => g.rows.length);
 

@@ -36,6 +36,12 @@ const walk = [];
 for (let i = 0; i < 6; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120); walk.push((await state()).visual.find(v => v.endsWith('*'))); }
 await page.keyboard.press('ArrowUp'); await page.waitForTimeout(120); walk.push('↑ ' + (await state()).visual.find(v => v.endsWith('*')));
 console.log('walk', walk.join(' | '));
+// Unstarring a row: Gmail keeps it on screen until it searches again, and it stays in its card.
+const heads = () => page.evaluate(() => [...document.querySelectorAll('td[data-gbh-name]')].map(t => t.dataset.gbhName + ' ' + t.dataset.gbhCount));
+console.log('before unstar', JSON.stringify(await heads()));
+await page.evaluate(() => { const r = [...document.querySelectorAll('tr.zA')].find(r => r.querySelector('.bog').textContent === 'Receipt'); r.querySelector('td.apU span').setAttribute('aria-label', 'Not starred'); r.appendChild(document.createElement('td')); });
+await page.waitForTimeout(800);
+console.log('after unstar', JSON.stringify(await heads()), JSON.stringify((await state()).visual));
 // Leaving Home takes the sections off.
 await page.evaluate(() => [...document.querySelector('gmail-bundles-panel').shadowRoot.querySelectorAll('.bun')].find(b => b.textContent.includes('Work')).click());
 await page.waitForTimeout(3800);
