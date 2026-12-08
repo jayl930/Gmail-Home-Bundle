@@ -49,3 +49,18 @@ describe('sectionOf', () => {
     expect(plan[2]!.pred).toBeNull();
   });
 });
+
+describe('superstars', () => {
+  it('tells the stars apart', () => {
+    const plan = planSections([
+      { id: 'a', name: 'Starred', query: 'has:red-bang' },
+      { id: 'b', name: 'To do', query: 'has:yellow-bang' },
+      { id: 'c', name: 'Invites', query: 'label:invites' },
+    ]);
+    expect(sectionOf(plan, row({ starred: true, star: 'yellow-bang' }))).toBe(1);
+    expect(sectionOf(plan, row({ starred: true, star: 'red-bang' }))).toBe(0);
+    expect(sectionOf(plan, row({ starred: true }))).toBe(-1);
+    expect(queryPred('has:yellow-star')!(row({ starred: true }))).toBe(true);
+    expect(queryPred('is:starred')!(row({ starred: true, star: 'green-check' }))).toBe(true);
+  });
+});

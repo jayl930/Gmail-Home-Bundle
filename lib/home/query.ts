@@ -15,6 +15,12 @@ import type { HomeSection } from '../bundles/group';
 
 export interface RowFacts {
   starred: boolean;
+  /**
+   * Which star (Gmail's superstar name, as has: spells it: yellow-star,
+   * red-bang, green-check...), from the star's label 'Starred with "red-bang"'.
+   * Null when the row only says "Starred" (one star type in use: yellow).
+   */
+  star?: string | null;
   important: boolean;
   unread: boolean;
   /** Gmail shows its Inbox chip on the row (search results only). */
@@ -92,7 +98,9 @@ export function termPred(raw: string): Pred | null {
       if (val === 'read') return (r) => !r.unread;
       return null;
     case 'has':
-      if (/-star$|^yellow-|-bang$|-guillemet$|-check$|-info$|-question$/.test(val)) return (r) => r.starred;
+      // A superstar: only rows showing that star (Jay's Home, 2026-12-08: red-bang
+      // and yellow-bang are separate sections).
+      if (/-star$|-bang$|-guillemet$|-check$|-info$|-question$/.test(val)) return (r) => r.starred && (r.star ?? 'yellow-star') === val;
       if (val === 'attachment') return (r) => r.attachment;
       if (val === 'userlabels') return (r) => r.labels.length > 0;
       if (val === 'nouserlabels') return (r) => r.labels.length === 0;

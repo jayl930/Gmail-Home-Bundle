@@ -115,6 +115,7 @@ export function rowFacts(el: HTMLElement): RowFacts {
   const chips = [...el.querySelectorAll('.ar.as .at')].map((c) => (c.getAttribute('title') || c.textContent || '').trim());
   return {
     starred: /^starred/i.test(star),
+    star: star.match(/"([a-z]+-[a-z]+)"/i)?.[1]?.toLowerCase() ?? null,
     important: r.important,
     unread: r.unread,
     inbox: chips.includes('Inbox'),
