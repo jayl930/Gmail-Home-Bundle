@@ -10,8 +10,8 @@ await page.evaluate(() => { data[3][2] = ['Receipts', '3.Clients/1. Active/Acme'
 await page.waitForTimeout(800);
 await page.evaluate(() => { data[5][2] = ['Newsletters']; route(); });
 await page.waitForTimeout(800);
-// The log lives on the options page now (0.2.20): open it from the panel's gear.
-const gear = () => page.evaluate(() => document.querySelector('gmail-bundles-panel').shadowRoot.querySelector('.foot .gear').click());
+// The log lives on the options page now (0.2.20): open it from Settings in the panel's ··· menu.
+const gear = () => page.evaluate(() => (async () => { const r = document.querySelector('gmail-bundles-panel').shadowRoot; r.querySelector('.foot .dots').click(); await new Promise((f) => setTimeout(f, 50)); [...r.querySelectorAll('.menu .mi')].find((b) => b.textContent.trim() === 'Settings').click(); })());
 const [opt] = await Promise.all([ctx.waitForEvent('page'), gear()]);
 await opt.waitForLoadState();
 await opt.goto(opt.url().split('#')[0] + '#log');
