@@ -8,7 +8,7 @@ import { batch } from '@preact/signals';
 import { visibleRows } from './selectors';
 import { emailOpen, holdReader, readerRoot, splitPane, syncEmptyPane, watchPicks } from './reader';
 import { markReadOnOpen } from './markRead';
-import { syncHome, homeSectionsOn } from '../home/view';
+import { syncHome, syncHomeIfMoved } from '../home/view';
 import { capture, captureSoon, checkSwap, noteFrame, showSnapshot, snapshotUp } from './snapshot';
 import { readVisibleRows, SYSTEM_CHIPS } from './rows';
 import { sawLabels } from '../labelLog';
@@ -83,7 +83,7 @@ function markNav(to = location.hash) {
   lastList = here;
   const key = keyForHash(to);
   // Home in sections orders its rows itself: a date-ordered snapshot would jump.
-  if (key && !(key === HOME_KEY && homeSectionsOn()) && showSnapshot(key, here)) pollWhileSnapshot();
+  if (key && showSnapshot(key, here)) pollWhileSnapshot();
   seenInView.clear();
   staleSig = viewSig();
   staleUntil = Date.now() + 3000;
@@ -564,6 +564,7 @@ export function watchGmail(onChange?: () => void): () => void {
   setBeforeGo((to) => markNav(to));
   let observed: Element | null = null;
   const mo = new MutationObserver(() => {
+    syncHomeIfMoved();
     onMutation?.();
     schedule();
   });

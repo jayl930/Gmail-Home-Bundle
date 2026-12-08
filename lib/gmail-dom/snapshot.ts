@@ -8,7 +8,8 @@
  * The copy is a picture: no clicks (pointer-events none), and the keys that
  * act on the list are held and replayed once the real rows are there.
  */
-import { NO_LABEL_KEY } from '../bundles/group';
+import { HOME_KEY, NO_LABEL_KEY } from '../bundles/group';
+import { homeSectionsOn } from '../home/view';
 import { activeKey, inboxRows, settings } from '../state';
 import { visibleRows } from './selectors';
 import { dbg } from '../debug';
@@ -16,6 +17,8 @@ import { dbg } from '../debug';
 /** Clones by thread id. Search views win over the inbox: their chips match what the bundle shows. */
 const fromSearch = new Map<string, HTMLElement>();
 const fromInbox = new Map<string, HTMLElement>();
+/** Home as sections: its rows carry card classes and places, so they're kept apart. */
+const fromHome = new Map<string, HTMLElement>();
 /** Ids in the order a view (list hash) last showed them. */
 const viewIds = new Map<string, string[]>();
 /** Where a bundle's list sits, and the ancestor chain its rows' styles hang on. */
@@ -36,8 +39,13 @@ const rowId = (r: Element) => r.querySelector('[data-thread-id]')?.getAttribute(
 export function cloneRow(row: HTMLElement): HTMLElement {
   const c = row.cloneNode(true) as HTMLElement;
   // Selection, cursor and hover are state of the moment, not of the row.
-  c.classList.remove('x7', 'btb', 'aqw', 'gb-cursor');
+  c.classList.remove('x7', 'btb', 'aqw', 'gb-cursor', 'gb-row-out');
   c.removeAttribute('style');
+  // A Home row keeps its section place (flex order) and heading positions.
+  if (row.classList.contains('gbh-row')) for (const p of ['order', '--gbh-tl', '--gbh-cl']) {
+    const v = row.style.getPropertyValue(p);
+    if (v) c.style.setProperty(p, v);
+  }
   for (const el of [c, ...c.querySelectorAll<HTMLElement>('*')]) {
     el.removeAttribute('id'); // Gmail looks things up by id: never duplicate one
     el.removeAttribute('tabindex');
@@ -67,7 +75,7 @@ export function capture(hash: string, search: boolean) {
   const rows = visibleRows();
   if (!rows.length) return;
   const ids: string[] = [];
-  const into = search ? fromSearch : fromInbox;
+  const into = rows.some((r) => r.classList.contains('gbh-row')) ? fromHome : search ? fromSearch : fromInbox;
   for (const r of rows) {
     const id = rowId(r);
     if (!id) continue;
@@ -197,7 +205,7 @@ export function showSnapshot(key: string, hash: string, opts: { rise?: boolean }
   if (!main) return false;
   const all = idsFor(key, hash);
   const ids = all.slice(0, MAX_ROWS);
-  const rows = ids.map((id) => fromSearch.get(id) ?? fromInbox.get(id)).filter((r): r is HTMLElement => !!r);
+  const rows = ids.map((id) => (key === HOME_KEY && homeSectionsOn() ? fromHome.get(id) : fromSearch.get(id) ?? fromInbox.get(id))).filter((r): r is HTMLElement => !!r);
   // Missing clones would show a list that jumps on swap; better none at all.
   if (!rows.length || rows.length < ids.length) return false;
   installStyle();
@@ -223,6 +231,11 @@ export function showSnapshot(key: string, hash: string, opts: { rise?: boolean }
       if (cg) c.append(cg.cloneNode(true));
       tbody = document.createElement('tbody');
       c.append(tbody);
+      // Home as sections (lib/home/view): its cards are drawn by CSS that also matches #gb-snap.gbh-snap.
+      if (rows.some((r) => r.classList.contains('gbh-row'))) {
+        tbody.classList.add('gbh-tbody');
+        root.classList.add('gbh-snap');
+      }
       break;
     }
   }

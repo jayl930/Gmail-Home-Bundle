@@ -47,6 +47,9 @@ body.${OUT} div[role="main"]:not(#gb-snap) tr.zA {
   opacity: 0 !important; transform: translateX(32px);
   pointer-events: none;
 }
+/* Gmail's ticks and blue selection never show: the rows just go (Jay: one motion, not select-then-act). */
+body.${OUT} div[role="main"]:not(#gb-snap) tr.zA [role="checkbox"][aria-checked="true"] { visibility: hidden !important; }
+body.${OUT} div[role="main"]:not(#gb-snap) tr.zA.x7, body.${OUT} div[role="main"]:not(#gb-snap) tr.zA.x7 > td, body.${OUT} div[role="main"]:not(#gb-snap) tr.zA.x7::after { background: transparent !important; }
 body.${OUT} div[role="main"]:not(#gb-snap) td.TC,
 body.${OUT} [gh="tm"] > * { opacity: 0 !important; transition: opacity 120ms ease; }
 body.${IN} [gh="tm"] > * { transition: opacity 200ms ease; }
@@ -194,8 +197,6 @@ async function clearBundle(b: Bundle, how: ClearAction, opts: ClearOpts = {}): P
     // Select while the rows slide out: they are already fading, so Gmail's
     // ticks never show, and the wait for select-all overlaps the motion.
     const out = rowsOut(rows);
-    // Ticks take ~40ms to show; by then the rows are all but gone.
-    if (!reduced()) await wait(100);
     if (rows.some(checked)) {
       sendPageKey('*', 'Digit8', 56, true);
       sendPageKey('n', 'KeyN', 78);

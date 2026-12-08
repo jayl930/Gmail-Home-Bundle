@@ -16,6 +16,7 @@ import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
 import { archiveBundle, deleteBundle } from './bundleArchive';
+import { restoreRows, rowOut } from './rowOut';
 import { onSwap, snapshotUp } from '../gmail-dom/snapshot';
 import { fillLabel } from './relabel';
 import { setOnMissed } from '../gmail-dom/watch';
@@ -265,8 +266,10 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       e.preventDefault();
       e.stopPropagation();
       log(e, 'claimed before Gmail: delete cursor row');
-      sendPageKey('x', 'KeyX', 88, false, 'active');
-      sendPageKey('#', 'Digit3', 51, true, 'active');
+      rowOut(row as HTMLElement, () => {
+        sendPageKey('x', 'KeyX', 88, false, 'active');
+        sendPageKey('#', 'Digit3', 51, true, 'active');
+      });
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
@@ -288,8 +291,11 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       const row = t instanceof Element ? t.closest('tr.zA') : null;
       if (open || !row || anyRowChecked()) return;
       claim('archive cursor row');
-      sendPageKey('x', 'KeyX', 88, false, 'active');
-      sendPageKey('e', 'KeyE', 69, false, 'active');
+      // One motion: the row slides out with its tick never showing (lib/keys/rowOut).
+      rowOut(row as HTMLElement, () => {
+        sendPageKey('x', 'KeyX', 88, false, 'active');
+        sendPageKey('e', 'KeyE', 69, false, 'active');
+      });
       return;
     }
 
@@ -384,11 +390,17 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
 
   // Gmail's Undo: z, or the Undo link in its toast.
   const onUndoKey = (e: KeyboardEvent) => {
-    if (e.key === 'z' && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingTarget(e)) setTimeout(restoreDropped, 300);
+    if (e.key === 'z' && e.isTrusted && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isTypingTarget(e)) {
+      restoreRows(); // Gmail brings back the same row elements
+      setTimeout(restoreDropped, 300);
+    }
   };
   const onUndoClick = (e: MouseEvent) => {
     const t = e.target instanceof Element ? e.target : null;
-    if (t?.closest('#link_undo') || (t?.closest('[role="alert"]') && t.textContent?.trim() === 'Undo')) setTimeout(restoreDropped, 300);
+    if (t?.closest('#link_undo') || (t?.closest('[role="alert"]') && t.textContent?.trim() === 'Undo')) {
+      restoreRows();
+      setTimeout(restoreDropped, 300);
+    }
   };
   window.addEventListener('keydown', onUndoKey, true);
   document.addEventListener('click', onUndoClick, true);

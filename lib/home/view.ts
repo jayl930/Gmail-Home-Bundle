@@ -67,7 +67,8 @@ function installStyle() {
   document.getElementById(STYLE_ID)?.remove();
   const st = document.createElement('style');
   st.id = STYLE_ID;
-  const M = `body.${HOME_ON} div[role="main"]:not(#gb-snap)`;
+  // Gmail's list, or our snapshot of Home standing in for it while Gmail loads (lib/gmail-dom/snapshot).
+  const M = `:is(body.${HOME_ON} div[role="main"]:not(#gb-snap), #gb-snap.gbh-snap)`;
   st.textContent = `
 ${M} table.gbh-table { position: relative; z-index: 0; margin: 0 ${INSET + 8}px !important; width: calc(100% - ${2 * (INSET + 8)}px) !important; background: transparent !important; }
 ${M} tbody.gbh-tbody { display: flex !important; flex-direction: column; padding-bottom: ${PAD_B + GAP}px; }
@@ -94,7 +95,7 @@ ${M} tr.zA.gbh-row { background: transparent !important; }
 ${M} tr.zA.gbh-row::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 12px; pointer-events: none; background: transparent; transition: background-color 100ms; }
 ${M} tr.zA.gbh-row:hover::after { background: #e9eef6; }
 ${M} tr.zA.gbh-row.btb::after { background: #e3e9f2; }
-body.${HOME_ON}.gb-panel-focus div[role="main"]:not(#gb-snap) tr.zA.gbh-row.btb:not(:hover):not(.x7)::after { background: transparent; }
+body.gb-panel-focus ${M} tr.zA.gbh-row.btb:not(:hover):not(.x7)::after { background: transparent; }
 ${M} tr.zA.gbh-row.x7::after { background: #d3e3fd; }
 ${M} tr.zA.gbh-row.x7.btb::after { background: #c3d7fb; }
 body.${HOME_ON} div[role="main"] .G-atb .ar5, body.${HOME_ON} div[role="main"] .G-atb .z57oXc { visibility: hidden !important; }
@@ -164,6 +165,17 @@ function teardown() {
   shown = [];
   headSig = '';
   document.body.classList.remove(HOME_ON);
+}
+
+/**
+ * From the page observer itself, before the browser paints: Gmail swapped
+ * Home's tbody (it re-renders now and then), and one frame showed the plain
+ * list between the cards (2026-12-08). Only does work when that happened.
+ */
+export function syncHomeIfMoved() {
+  if (!tbody || activeKey.peek() !== HOME_KEY || !homeSectionsOn()) return;
+  if (tbody.isConnected && tbody.offsetParent !== null) return;
+  syncHome();
 }
 
 /** Called on every read of the page (lib/gmail-dom/watch). */
