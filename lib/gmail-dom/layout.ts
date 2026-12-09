@@ -17,13 +17,20 @@ export interface Slot {
 export function findSlot(): Slot | null {
   const main = document.querySelector<HTMLElement>('div[role="main"]');
   if (!main) return null;
+  // Gmail's left nav. Some pages carry their own navigation inside the main
+  // area (Settings' tab bar is a role=navigation), which is not the sidebar:
+  // counting it made every ancestor "contain the nav", so no slot was found
+  // and the panel fell back to an overlay on top of Gmail's nav (2026-12-08).
+  const isSideNav = (n: Element) => !main.contains(n);
   let el: HTMLElement | null = main;
   while (el && el.parentElement && el.parentElement !== document.body) {
     const parent: HTMLElement = el.parentElement;
     const cs = getComputedStyle(parent);
     const isRow = cs.display.includes('flex') && !cs.flexDirection.startsWith('column');
-    const hasNav = !!parent.querySelector(':scope > * [role="navigation"], :scope > [role="navigation"]');
-    if (isRow && hasNav && !el.querySelector('[role="navigation"]')) return { column: el, row: parent };
+    const navs = [...parent.querySelectorAll('[role="navigation"]')].filter(isSideNav);
+    const hasNav = navs.length > 0;
+    const elHasNav = navs.some((n) => el!.contains(n));
+    if (isRow && hasNav && !elHasNav) return { column: el, row: parent };
     el = parent;
   }
   return null;
