@@ -237,7 +237,6 @@ export function Panel() {
             </svg>
           </button>
         )}
-        {!rail && <RefreshButton />}
         <button
           class="icon"
           title={rail ? 'Expand panel (\\)' : 'Collapse panel (\\)'}
@@ -558,25 +557,4 @@ function Coverage() {
   );
 }
 
-/*
- * Refresh: ask Gmail for new mail and re-read the whole inbox, every page
- * of it when there is more than one (this used to be a separate "Scan
- * all", merged in per Jay 2026-12-08). A dot shows
- * when Gmail's own unread count is higher than what the panel has seen.
- */
-function RefreshButton() {
-  const busy = scanning.value;
-  const gmail = inboxUnread.value;
-  const ours = inboxRows.value.filter((r) => r.unread).length;
-  const behind = !busy && gmail !== null && gmail > ours ? gmail - ours : 0;
-  const title = busy ? 'Refreshing…' : behind ? `${behind} new in the inbox. Refresh bundles (r)` : 'Refresh bundles (r)';
-  return (
-    <button class={`icon refresh ${busy ? 'spin' : ''} ${behind ? 'behind' : ''}`} title={title} aria-label={title} disabled={busy} onClick={() => void refreshBundles()}>
-      <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
-        <path d="M16 10a6 6 0 1 1-1.76-4.24M16 3.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      {behind > 0 && <i class="newdot" />}
-    </button>
-  );
-}
 

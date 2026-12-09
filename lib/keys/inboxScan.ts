@@ -122,3 +122,25 @@ export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<numbe
 
 /** Ask Gmail for new mail and rebuild the bundles from the whole inbox. */
 export const refreshBundles = () => scanInbox({ refresh: true });
+
+/**
+ * The panel has no refresh button of its own (Jay, 2026-12-09: the header
+ * was cluttered, and Gmail's refresh sits right beside it). A real click on
+ * Gmail's toolbar refresh also rebuilds the bundles: let Gmail answer
+ * first, then run the same refresh as r. Our own synthetic clicks on that
+ * button are not trusted, so they don't come back here.
+ */
+export function hookGmailRefresh(): () => void {
+  const onClick = (e: MouseEvent) => {
+    if (!e.isTrusted || scanning.peek()) return;
+    if (!(e.target as Element | null)?.closest?.('div[act="20"]')) return;
+    dbg('gmail refresh clicked');
+    const answered = syncAnswered();
+    void until(answered.done, 2500).then(() => {
+      answered.stop();
+      void refreshBundles();
+    });
+  };
+  document.addEventListener('click', onClick, true);
+  return () => document.removeEventListener('click', onClick, true);
+}
