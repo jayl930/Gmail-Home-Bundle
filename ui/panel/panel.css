@@ -43,17 +43,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .icon:hover { background: var(--bg-hover); color: var(--ink); }
 .icon:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.head .refresh { position: relative; }
-.refresh:disabled { cursor: default; }
-.refresh.spin svg { animation: gb-spin 800ms linear infinite; }
-@keyframes gb-spin { to { transform: rotate(360deg); } }
-.refresh.behind { color: var(--ink); }
-.newdot {
-  position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--ink); box-shadow: 0 0 0 2px var(--bg);
-  animation: pop 220ms var(--ease);
-}
-@media (prefers-reduced-motion: reduce) { .refresh.spin svg { animation-duration: 2s; } }
 
 /* ---- list ---- */
 .list {

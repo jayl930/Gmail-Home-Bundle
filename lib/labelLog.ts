@@ -13,6 +13,7 @@
  * The extension's own label fix (take off, put back) is not logged.
  */
 import { signal } from '@preact/signals';
+import { quiet } from './persist';
 import { storage } from 'wxt/utils/storage';
 import { inboxRows, prefs, scanning } from './state';
 import { accountIndex } from './gmail-dom/nav';
@@ -121,7 +122,7 @@ export async function persistLabelLog(account: string) {
   let first = true;
   labelLog.subscribe((v) => {
     if (first) return void (first = false);
-    void item.setValue(v);
+    quiet(item.setValue(v));
   });
   item.watch((v) => {
     if (v && JSON.stringify(v) !== JSON.stringify(labelLog.peek())) labelLog.value = v;

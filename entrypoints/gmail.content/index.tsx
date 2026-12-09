@@ -11,6 +11,7 @@ import { BundleHeader } from '../../ui/header/BundleHeader';
 import { setOnMutation, watchGmail } from '../../lib/gmail-dom/watch';
 import { startOnHome } from '../../lib/gmail-dom/startHome';
 import { installKeyLayer } from '../../lib/keys/controller';
+import { hookGmailRefresh } from '../../lib/keys/inboxScan';
 import { accountKey, loadAndPersist } from '../../lib/persist';
 import { persistLabelLog } from '../../lib/labelLog';
 import { activeKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel, zone } from '../../lib/state';
@@ -203,6 +204,7 @@ export default defineContentScript({
       onToggle: togglePanel,
     });
     ctx.onInvalidated(stopKeys);
+    ctx.onInvalidated(hookGmailRefresh());
 
     /* ---------- milestone 1 probe (dev) ---------- */
     const probe = await createShadowRootUi(ctx, {
