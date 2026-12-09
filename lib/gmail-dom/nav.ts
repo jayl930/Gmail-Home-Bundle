@@ -49,7 +49,39 @@ export function setBeforeGo(fn: ((hash: string) => void) | null) {
   beforeGo = fn;
 }
 
+/*
+ * Gmail's "Some messages in Trash or Spam match your search. View messages"
+ * (td.TC span.ahf, verified 2026-12-08) reruns the search WITH Trash and
+ * Spam but leaves the URL hash as it was. Gmail then keeps showing the
+ * widened results for that hash until the page reloads: going to it again,
+ * Gmail's own Refresh, or leaving and coming back all show Trash and Spam.
+ * So remember each widened hash, and reach that search by another spelling
+ * (trailing '+', a space), which Gmail runs as a new, normal search.
+ */
+const widened = new Set<string>();
+
+/** The list at this hash is Gmail's Trash-and-Spam rerun of its search. */
+export function listWidened(h: string = location.hash): boolean {
+  return widened.has(h);
+}
+
+export function noteWidened(h: string = location.hash): void {
+  widened.add(h);
+}
+
+/** The first spelling of this search that Gmail has not widened. */
+export function cleanHash(hash: string): string {
+  if (!widened.size || !hash.startsWith('#search/')) return hash;
+  const base = hash.replace(/\++$/, '');
+  for (let n = 0; n < 8; n++) {
+    const h = base + '+'.repeat(n);
+    if (!widened.has(h)) return h;
+  }
+  return hash;
+}
+
 export function go(hash: string): void {
+  hash = cleanHash(hash);
   if (location.hash === hash) return;
   beforeGo?.(hash);
   location.hash = hash;

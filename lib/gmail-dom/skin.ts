@@ -77,6 +77,11 @@ body.${IN_BUNDLE} div[role="main"] .G-atb .G6 { display: none !important; }
 body.${IN_BUNDLE} div[role="main"] .G-atb { height: auto !important; padding-top: 2px !important; padding-bottom: 16px !important; } /* air between the pager pill and the first row (Jay, 2026-12-08) */
 body.${IN_BUNDLE} div[role="main"] tr.zA div.ar.as:has(> .at[title="Inbox"]) { display: none !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA .brd { display: none !important; }
+/* Gmail's "Some messages in Trash or Spam match your search. View messages": not in our views (Jay, 2026-12-08).
+   Hidden but still laid out: the watcher reads this cell as "search finished, nothing in the inbox". */
+body.${IN_BUNDLE} div[role="main"] tr.TD:has(td.TC .ahf) { visibility: hidden !important; }
+body.${IN_BUNDLE} div[role="main"] td.TC:has(.ahf) { padding: 0 !important; height: 0 !important; line-height: 0 !important; font-size: 0 !important; }
+body.${IN_BUNDLE} div[role="main"] td.TC:has(.ahf) > * { display: none !important; }
 body.${IN_BUNDLE} div[role="main"] tr.zA:has(.brd) .bog::after {
   content: ""; display: inline-block; width: 13px; height: 13px; margin-left: 6px; vertical-align: -2px;
   background: currentColor; opacity: 0.55; -webkit-mask: ${CLIP} center / contain no-repeat; mask: ${CLIP} center / contain no-repeat;

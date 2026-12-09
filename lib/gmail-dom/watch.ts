@@ -12,7 +12,7 @@ import { syncHome, syncHomeIfMoved } from '../home/view';
 import { capture, captureSoon, checkSwap, noteFrame, showSnapshot, snapshotUp } from './snapshot';
 import { readVisibleRows, SYSTEM_CHIPS } from './rows';
 import { sawLabels } from '../labelLog';
-import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
+import { bundleQuery, go, listWidened, noteWidened, searchHash, setBeforeGo } from './nav';
 import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
 import { HOME_KEY, NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
 
@@ -22,9 +22,9 @@ export { listHash, threadInHash, viewHash } from './hash';
 
 export function normHash(h: string): string {
   try {
-    return decodeURIComponent(h.replace(/\+/g, ' ')).toLowerCase();
+    return decodeURIComponent(h.replace(/\+/g, ' ')).toLowerCase().trimEnd();
   } catch {
-    return h.toLowerCase();
+    return h.toLowerCase().trimEnd();
   }
 }
 
@@ -35,6 +35,9 @@ export function isInboxView(h = location.hash): boolean {
 
 /** Which bundle's search is on screen, if any. */
 export function keyForHash(h = location.hash): string | null {
+  // Gmail's Trash-and-Spam rerun is not the bundle: don't count it, and let
+  // a click on the bundle run the real search again.
+  if (listWidened(listHash(h))) return null;
   const l = normHash(listHash(h));
   for (const b of bundles.value) {
     const bh = normHash(searchHash(b.query));
@@ -595,11 +598,24 @@ export function watchGmail(onChange?: () => void): () => void {
   schedule();
   const stopPicks = watchPicks();
   window.addEventListener('hashchange', onHash);
+  // Gmail's "View messages" under a search (Trash and Spam): same hash, other results.
+  const onWiden = (e: Event) => {
+    if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
+    const t = e.target as Element | null;
+    if (!t?.closest?.('div[role="main"] td.TC .ahf')) return;
+    noteWidened(listHash());
+    dbg('list widened to Trash and Spam', location.hash);
+    schedule();
+  };
+  document.addEventListener('click', onWiden, true);
+  document.addEventListener('keydown', onWiden, true);
   const poll = setInterval(attach, 2000);
   return () => {
     mo.disconnect();
     stopPicks();
     clearInterval(poll);
     window.removeEventListener('hashchange', onHash);
+    document.removeEventListener('click', onWiden, true);
+    document.removeEventListener('keydown', onWiden, true);
   };
 }
