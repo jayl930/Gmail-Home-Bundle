@@ -16,7 +16,9 @@ import { bundleQuery, go, searchHash, setBeforeGo } from './nav';
 import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
 import { HOME_KEY, NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
 
-const THREAD_ID = /^[A-Za-z0-9]{16,}$/;
+import { listHash, threadInHash } from './hash';
+
+export { listHash, threadInHash, viewHash } from './hash';
 
 export function normHash(h: string): string {
   try {
@@ -24,13 +26,6 @@ export function normHash(h: string): string {
   } catch {
     return h.toLowerCase();
   }
-}
-
-/** The list part of the hash, without an open thread id at the end. */
-export function listHash(h = location.hash): string {
-  const parts = h.split('/');
-  if (parts.length > 1 && THREAD_ID.test(parts[parts.length - 1]!)) parts.pop();
-  return parts.join('/');
 }
 
 export function isInboxView(h = location.hash): boolean {
@@ -82,8 +77,10 @@ function markNav(to = location.hash) {
   if (staleSig === null && !emailOpen()) capture(lastList, !isInboxView(lastList));
   lastList = here;
   const key = keyForHash(to);
-  // Home in sections orders its rows itself: a date-ordered snapshot would jump.
-  if (key && showSnapshot(key, here)) dbg('snapshot for', key);
+  // The snapshot stands in for a list. A hash that opens a conversation shows
+  // the email (or a list we can't see under it): never draw rows over that.
+  if (key && (threadInHash(to) || emailOpen())) dbg('no snapshot for', key, ': a conversation is open');
+  else if (key && showSnapshot(key, here)) dbg('snapshot for', key);
   else if (key) dbg('no snapshot for', key);
   pollAfterNav();
   seenInView.clear();
@@ -177,7 +174,8 @@ function read() {
   syncHome();
   const ready = !stale && (rowsVisible || open || gmailSaysNoResults());
   if (ready) navReady = true;
-  checkSwap(ready);
+  // An open email is never under a snapshot: take one down at once, stale list or not.
+  checkSwap(ready || open);
   if (ready && rowsVisible && !open) {
     if (key) noteFrame();
     captureSoon(listHash(), !isInboxView());
