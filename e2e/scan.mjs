@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const ext = process.argv[2], fixture = fs.readFileSync(process.argv[3], 'utf8');
-const ctx = await chromium.launchPersistentContext('', { headless: true, executablePath: '/usr/bin/google-chrome', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--headless=new'], viewport: { width: 1280, height: 800 } });
+const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], viewport: { width: 1280, height: 800 } });
 await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'text/html', body: fixture }));
 await ctx.addInitScript(() => { localStorage.setItem('fake-page-size', '4'); localStorage.setItem('gb-debug','1'); });
 const errs = [];
@@ -18,7 +18,7 @@ console.log('p1 again', await panel(page));
 await page.close();
 // fresh tab: scan button
 await ctx.close();
-const ctx2 = await chromium.launchPersistentContext('', { headless: true, executablePath: '/usr/bin/google-chrome', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--headless=new'], viewport: { width: 1280, height: 800 } });
+const ctx2 = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], viewport: { width: 1280, height: 800 } });
 await ctx2.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'text/html', body: fixture }));
 await ctx2.addInitScript(() => localStorage.setItem('fake-page-size', '4'));
 page = await ctx2.newPage(); page.on('pageerror', e => errs.push(String(e)));
