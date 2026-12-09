@@ -11,5 +11,5 @@
 
 ## Needs the owner?
 
-<!-- "No" for fixes and agreed work: the PR merges itself when CI passes.
-     "Yes: <question>" for design choices; leave auto-merge off until answered. -->
+<!-- "No" for fixes and agreed work: merge once CI passes and the owner says merge.
+     "Yes: <question>" for design choices that are not agreed yet. -->

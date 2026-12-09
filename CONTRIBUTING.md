@@ -13,14 +13,16 @@ change follows the same short path.
 4. **Run the checks.** `npm run check` = type check, unit tests, build, then
    every e2e script against the fake Gmail page (`e2e/fake-gmail.html`).
    One e2e script: `node e2e/run-all.mjs archive`.
-5. **Open the PR and turn on auto-merge** (squash). CI runs the same checks;
-   `main` accepts a PR only when CI passes and the branch is up to date with
-   `main`. When `main` moves, update the branch (merge or rebase `main` into it),
-   rerun the checks, and resolve conflicts by keeping both changes' intent.
+5. **Open the PR.** CI runs the same checks; `main` refuses a PR whose CI
+   fails. Before merging, bring the branch up to date with `main` (merge or
+   rebase `main` into it), rerun the checks, and resolve conflicts by keeping
+   both changes' intent. The owner says "merge" in the thread; then it merges
+   (squash).
 6. **Design choices wait for the owner.** If the PR changes how something looks
    or behaves in a way nobody has agreed yet, leave auto-merge off and ask.
-7. **After merge** the real browser runs a build of `main`; its version on the
-   extensions page must match the newest `main` commit id.
+7. **After merge** the real browser runs a build of `main`, never of a branch;
+   its version on the extensions page must match the newest `main` commit id.
+   Nothing stays open: 0 open PRs, browser version = `main`.
 
 ## What the checks cover
 
