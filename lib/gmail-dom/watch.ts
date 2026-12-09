@@ -450,6 +450,8 @@ function catchUpNoLabel() {
  */
 function watchLabelChips() {
   const l = listHash();
+  const h = document.querySelector<HTMLElement>('h2.hP[data-thread-perm-id]');
+  const openId = h ? '#' + h.getAttribute('data-thread-perm-id') : null;
   if (isInboxView() || l.startsWith('#search/')) {
     for (const r of readVisibleRows()) {
       if (!r.id) continue;
@@ -460,21 +462,20 @@ function watchLabelChips() {
         subject: r.subject,
         from: fromEl ? `${fromEl.getAttribute('name') ?? ''} <${fromEl.getAttribute('email')}>`.trim() : r.senders.join(', '),
         legacyId: r.el.querySelector('[data-legacy-thread-id]')?.getAttribute('data-legacy-thread-id') ?? null,
-      });
+      }, 'row', r.id === openId);
     }
   }
-  const h = document.querySelector<HTMLElement>('h2.hP[data-thread-perm-id]');
-  if (h) {
+  if (h && openId) {
     const chips = [...(h.parentElement?.querySelectorAll('.hN[data-name]') ?? [])].map((c) => c.getAttribute('data-name')!).filter((n) => n && !SYSTEM_CHIPS.has(n));
     const root = readerRoot();
     const fromEl = root?.querySelector('.gD[email]');
     sawLabels({
-      id: '#' + h.getAttribute('data-thread-perm-id'),
+      id: openId,
       labels: chips,
       subject: h.textContent?.trim() ?? '',
       from: fromEl ? `${fromEl.getAttribute('name') ?? ''} <${fromEl.getAttribute('email')}>`.trim() : '',
       legacyId: h.getAttribute('data-legacy-thread-id'),
-    });
+    }, 'open');
   }
 }
 
