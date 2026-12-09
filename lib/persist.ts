@@ -14,6 +14,16 @@ export function accountKey(): string {
   return (m?.[0] ?? `u${accountIndex()}`).toLowerCase();
 }
 
+/**
+ * Reloading the extension leaves Gmail tabs that were already open running
+ * the old script, whose storage calls then throw "Extension context
+ * invalidated" (Jay saw these in the extension's error list, 2026-12-09).
+ * Nothing can be saved from there any more, so drop the error quietly.
+ */
+export function quiet(p: Promise<unknown>): void {
+  p.catch(() => {});
+}
+
 export async function loadAndPersist(account: string) {
   const sItem = storage.defineItem<BundleSettings>(`sync:settings:${account}`, { fallback: DEFAULT_SETTINGS });
   const pItem = storage.defineItem<UiPrefs>('sync:prefs', { fallback: DEFAULT_PREFS });
@@ -32,15 +42,15 @@ export async function loadAndPersist(account: string) {
     const sv = settings.value;
     const pv = prefs.value;
     if (first) return void (first = false);
-    void sItem.setValue(sv);
-    void pItem.setValue(pv);
+    quiet(sItem.setValue(sv));
+    quiet(pItem.setValue(pv));
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   effect(() => {
     const rows = inboxRows.value;
     const at = inboxSeenAt.value;
     clearTimeout(timer);
-    if (at) timer = setTimeout(() => void rItem.setValue({ at, rows }), 1000);
+    if (at) timer = setTimeout(() => quiet(rItem.setValue({ at, rows })), 1000);
   });
 
   // Another tab or browser changed settings.
