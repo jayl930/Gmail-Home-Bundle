@@ -20,9 +20,14 @@ change follows the same short path.
    (squash).
 6. **Design choices wait for the owner.** If the PR changes how something looks
    or behaves in a way nobody has agreed yet, do not merge it until the owner picks.
-7. **After merge** the real browser runs a build of `main`, never of a branch;
-   its version on the extensions page must match the newest `main` commit id.
-   Nothing stays open: 0 open PRs, browser version = `main`.
+7. **After merge, test on `main`.** CI publishes every push to `main` as the
+   release `main-latest` (`gmail-home-bundle-main.zip` + `version.txt`). The
+   browser's unpacked-extension folder is filled **only** from that zip: unzip
+   it over the folder, reload the extension, reload Gmail. Never copy a branch
+   build there. Check the version on the extensions page against
+   `version.txt`, then test the change on real Gmail. If it is broken, revert
+   the PR (one click on GitHub) or fix forward in a new PR.
+8. **Nothing stays open.** 0 open PRs, browser version = latest `main`.
 
 ## What the checks cover
 
