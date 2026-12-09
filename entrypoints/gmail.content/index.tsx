@@ -9,6 +9,7 @@ import { snapshotUp } from '../../lib/gmail-dom/snapshot';
 import { IN_BUNDLE, PANEL_FOCUS, SKIN, installSkin, listCard, setBodyClass, setBundleLabel, toolbarAnchor } from '../../lib/gmail-dom/skin';
 import { BundleHeader } from '../../ui/header/BundleHeader';
 import { setOnMutation, watchGmail } from '../../lib/gmail-dom/watch';
+import { startOnHome } from '../../lib/gmail-dom/startHome';
 import { installKeyLayer } from '../../lib/keys/controller';
 import { accountKey, loadAndPersist } from '../../lib/persist';
 import { persistLabelLog } from '../../lib/labelLog';
@@ -193,6 +194,8 @@ export default defineContentScript({
       placeHeader();
     });
     ctx.onInvalidated(stopWatch);
+    // Gmail opens on its plain inbox; land on Home instead (Jay, 2026-12-09).
+    startOnHome();
 
     /* ---------- keyboard layer ---------- */
     const stopKeys = installKeyLayer({

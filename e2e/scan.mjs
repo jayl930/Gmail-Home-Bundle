@@ -8,6 +8,8 @@ const errs = [];
 const panel = (page) => page.evaluate(() => { const sr = document.querySelector('gmail-bundles-panel').shadowRoot; return [...sr.querySelectorAll('.bun')].map(b => b.querySelector('.name').textContent + '=' + b.querySelector('.c').textContent).join(' ') + ' || ' + (sr.querySelector('.coverage')?.textContent ?? 'no coverage'); });
 let page = await ctx.newPage(); page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (/dbg|gb/.test(m.text())) console.log('   ', m.text().slice(0,150)); });
 await page.goto('https://mail.google.com/mail/u/0/#inbox'); await page.waitForTimeout(2000);
+// A fresh load lands on Home (startHome.ts); this test is about the inbox, so go back to it.
+await page.evaluate(() => { location.hash = '#inbox'; }); await page.waitForTimeout(3600);
 console.log('p1     ', await panel(page));
 await page.evaluate(() => location.hash = '#inbox/p2'); await page.waitForTimeout(3600);
 console.log('p2     ', await panel(page));

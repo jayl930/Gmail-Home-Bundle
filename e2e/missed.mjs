@@ -6,11 +6,11 @@ await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'tex
 const page = await ctx.newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.goto('https://mail.google.com/mail/u/0/#inbox');
-await page.waitForTimeout(2000);
+await page.waitForTimeout(4500); // after the move to Home has settled
 const count = () => page.evaluate(() => [...document.querySelector('gmail-bundles-panel').shadowRoot.querySelectorAll('.bun')].find(b => b.textContent.includes('Work'))?.querySelector('.c')?.textContent);
 console.log('inbox: Work count', await count());
 await page.evaluate(() => [...document.querySelector('gmail-bundles-panel').shadowRoot.querySelectorAll('.bun')].find(b => b.textContent.includes('Work')).click());
-await page.waitForTimeout(2500);
+await page.waitForTimeout(4000);
 console.log('hash', await page.evaluate(() => decodeURIComponent(location.hash)));
 console.log('rows', await page.evaluate(() => [...document.querySelectorAll('tr.zA')].map(r => r.querySelector('.bog').textContent)));
 console.log('Work count', await count());

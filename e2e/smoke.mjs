@@ -7,6 +7,8 @@ const page = await ctx.newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
 await page.goto('https://mail.google.com/mail/u/0/#inbox');
 await page.waitForTimeout(2500);
+// A fresh load lands on Home (startHome.ts); this test is about the inbox, so go back to it.
+await page.evaluate(() => { location.hash = '#inbox'; }); await page.waitForTimeout(3600);
 const host = page.locator('gmail-bundles-panel');
 console.log('host count', await host.count());
 const info = await page.evaluate(() => { const h = document.querySelector('.gmail-bundles-slot'); return { parent: h?.parentElement?.className, next: h?.nextElementSibling?.className, w: h?.getBoundingClientRect().width, h: h?.getBoundingClientRect().height, rows: [...h.firstElementChild.shadowRoot.querySelectorAll('.bun')].map(b => b.textContent) }; });
