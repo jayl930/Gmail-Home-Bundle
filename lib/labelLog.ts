@@ -43,10 +43,22 @@ const known = new Map<string, string[]>();
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 const sorted = (l: string[]) => [...new Set(l)].sort();
 
-/** What we last knew of this conversation's labels (or the inbox snapshot's). */
-function baseline(id: string): string[] | null {
-  const k = known.get(id);
+/*
+ * Two places show a conversation's labels: its list row and, when it is
+ * open, the email's header. They do not always show the same chips, and in
+ * split view both are on screen at once. Comparing one with the other made
+ * an entry appear and vanish on every redraw (the log flipped 10, 11, 10…,
+ * 2026-12-09). So each place is only compared with itself, and while the
+ * email is open its header speaks for it: the row just keeps its baseline.
+ */
+export type LabelSource = 'row' | 'open';
+const keyOf = (src: LabelSource, id: string) => `${src}:${id}`;
+
+/** What this place last showed of the conversation's labels (rows fall back to the inbox snapshot). */
+function baseline(src: LabelSource, id: string): string[] | null {
+  const k = known.get(keyOf(src, id));
   if (k) return k;
+  if (src === 'open') return null;
   const r = inboxRows.peek().find((x) => x.id === id);
   return r ? sorted(r.labels) : null;
 }
@@ -59,13 +71,17 @@ export interface SeenThread {
   legacyId: string | null;
 }
 
-/** Call with every conversation whose labels are on screen. */
-export function sawLabels(t: SeenThread) {
+/**
+ * Call with every conversation whose labels are on screen, saying where
+ * they were read. quiet: only note them as the baseline (the row of the
+ * email that is open).
+ */
+export function sawLabels(t: SeenThread, src: LabelSource = 'row', quiet = false) {
   const now = sorted(t.labels);
-  const live = known.has(t.id);
-  const before = baseline(t.id);
-  known.set(t.id, now);
-  if (!before || same(before, now) || scanning.peek() || prefs.peek().logOn === false) return;
+  const live = known.has(keyOf(src, t.id));
+  const before = baseline(src, t.id);
+  known.set(keyOf(src, t.id), now);
+  if (quiet || !before || same(before, now) || scanning.peek() || prefs.peek().logOn === false) return;
   record(t, before, now, live ? 'live' : 'later');
 }
 
