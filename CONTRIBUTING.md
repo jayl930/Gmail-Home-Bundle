@@ -19,7 +19,7 @@ change follows the same short path.
    both changes' intent. The owner says "merge" in the thread; then it merges
    (squash).
 6. **Design choices wait for the owner.** If the PR changes how something looks
-   or behaves in a way nobody has agreed yet, leave auto-merge off and ask.
+   or behaves in a way nobody has agreed yet, do not merge it until the owner picks.
 7. **After merge** the real browser runs a build of `main`, never of a branch;
    its version on the extensions page must match the newest `main` commit id.
    Nothing stays open: 0 open PRs, browser version = `main`.
