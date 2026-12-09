@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the build version counts commits
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run compile
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Install headless Chromium for e2e
+        run: npx playwright install --with-deps chromium
+      - name: E2E against the fake Gmail page
+        run: npm run e2e
+
+  # Every push to main publishes its build as the release "main-latest".
+  # This zip is the only build that goes into the browser people test in,
+  # so the browser always runs main, never a branch.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Zip the build
+        run: |
+          (cd .output/chrome-mv3 && zip -qr ../../gmail-home-bundle-main.zip .)
+          jq -r .version_name .output/chrome-mv3/manifest.json > version.txt
+          cat version.txt
+      - name: Publish as release main-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -f main-latest
+          git push -f origin refs/tags/main-latest
+          gh release view main-latest >/dev/null 2>&1 || gh release create main-latest --prerelease --title "Latest main build" --notes "Rebuilt on every push to main."
+          gh release upload main-latest gmail-home-bundle-main.zip version.txt --clobber
+          gh release edit main-latest --notes "Build of main: $(cat version.txt). Rebuilt on every push to main."

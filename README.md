@@ -28,7 +28,12 @@ npm run dev      # opens Chrome with the extension and hot reload
 npm run build    # production build
 npm run compile  # type-check
 npm test         # unit tests
+npm run e2e      # e2e scripts on a fake Gmail page (after build)
+npm run check    # all of the above, what CI runs
 ```
+
+The version is set by the build (see `wxt.config.ts`); don't edit it by hand.
+How changes land: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Layout
 
