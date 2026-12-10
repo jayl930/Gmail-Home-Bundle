@@ -257,11 +257,24 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       void (e.key.toLowerCase() === 'd' ? deleteBundle(b) : archiveBundle(b));
       return;
     }
-    if (e.key === '#' && keyOn('deleteRow') && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e)) {
+    const plainD = e.key === 'd' && !e.shiftKey;
+    if ((e.key === '#' || plainD) && keyOn('deleteRow') && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e)) {
       // Like e: with no row ticked, delete the row under the cursor.
+      // d does the same as #. Gmail's own d (compose in a new tab) never runs:
+      // in an open email or on ticked rows it becomes Gmail's #, elsewhere nothing.
       const t = e.composedPath()[0];
       const row = t instanceof Element ? t.closest('tr.zA') : null;
-      if (emailOpen() || !row || anyRowChecked()) return;
+      if (emailOpen() || !row || anyRowChecked()) {
+        if (!plainD) return;
+        seen.add(e);
+        e.preventDefault();
+        e.stopPropagation();
+        const inPanel = e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.gbHost !== undefined);
+        if (inPanel || (!emailOpen() && !anyRowChecked())) return log(e, 'claimed: d with nothing to delete');
+        log(e, 'claimed before Gmail: d = #');
+        sendPageKey('#', 'Digit3', 51, true, 'active');
+        return;
+      }
       seen.add(e);
       e.preventDefault();
       e.stopPropagation();
