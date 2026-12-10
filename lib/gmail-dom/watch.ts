@@ -163,13 +163,15 @@ function read() {
     if (key && !isInboxView()) {
       if (rowsVisible) {
         const rows = readVisibleRows();
-        setLive(key, rows);
+        // has:nouserlabels matches single emails: labelled conversations can show up in No label.
+        setLive(key, key === NO_LABEL_KEY ? rows.filter((r) => !r.labels.length) : rows);
         dropGone(rows);
       } else if (!open && gmailSaysNoResults()) {
         setLive(key, []);
         dropGone([]);
       }
       if (key === NO_LABEL_KEY && !open && (rowsVisible || gmailSaysNoResults())) catchUpNoLabel();
+      if (key === NO_LABEL_KEY && !open && rowsVisible) fixLabelledInNoLabel();
       if (!open && (rowsVisible || gmailSaysNoResults())) includeMissed(key);
       // Otherwise Gmail is still loading: keep the last counts.
     }
@@ -247,6 +249,34 @@ function includeMissed(key: string) {
   }
   settings.value = { ...s, include: { ...s.include, [label]: next } };
   reopen();
+}
+
+/*
+ * Gmail's has:nouserlabels matches single emails, like label:X does. A
+ * conversation whose newer email lacks its label (a reply, say) shows up in
+ * "No label" with its label chip. Fill the label in on the whole
+ * conversation (as for missed label searches), so it leaves No label and
+ * every search for its label finds it. Once per set of conversations.
+ */
+function fixLabelledInNoLabel() {
+  if (!onMissed) return;
+  const labelled = readVisibleRows().filter((r) => r.id && r.subject && r.labels.length);
+  if (!labelled.length || labelled.length >= 50) return;
+  const tag = 'nolabel|' + labelled.map((r) => r.id + ':' + r.labels.join('+')).join(',');
+  if (includeTried.has(tag)) return;
+  includeTried.add(tag);
+  const byLabel = new Map<string, IncludedThread[]>();
+  for (const r of labelled) {
+    for (const l of r.labels) {
+      if (!byLabel.has(l)) byLabel.set(l, []);
+      byLabel.get(l)!.push({ id: r.id!, subject: r.subject! });
+    }
+  }
+  dbg('no label: labelled conversations', labelled.map((r) => r.labels));
+  const fill = onMissed;
+  void (async () => {
+    for (const [label, threads] of byLabel) await fill(label, threads);
+  })();
 }
 
 let onMissed: ((label: string, threads: IncludedThread[]) => Promise<boolean>) | null = null;
