@@ -19,6 +19,8 @@ import { archiveBundle, deleteBundle, untickOnReturn } from './bundleArchive';
 import { restoreRows, rowOut } from './rowOut';
 import { archiveInPlace } from './archiveInPlace';
 import { HOME_KEY } from '../bundles/group';
+import { isInboxView } from '../gmail-dom/watch';
+import { inTrashOrSpam } from '../gmail-dom/hash';
 import { onSwap, snapshotUp } from '../gmail-dom/snapshot';
 import { fillLabel } from './relabel';
 import { setOnMissed } from '../gmail-dom/watch';
@@ -125,6 +127,16 @@ function scrollReader(s: HTMLElement, step: number, repeat: boolean) {
   const top = Math.max(0, Math.min(max, from + step));
   scrollGoal = { el: s, top, at: performance.now() };
   s.scrollTo({ top, behavior: repeat ? 'auto' : 'smooth' });
+}
+
+/**
+ * Archiving takes the row out of this list: the inbox, or a bundle (bundles
+ * are in:inbox searches). Elsewhere (Home, a label, Sent, a search) Gmail
+ * keeps the row and only its Inbox chip goes.
+ */
+function archiveRemovesRow(): boolean {
+  const k = activeKey.peek();
+  return isInboxView() || (!!k && k !== HOME_KEY);
 }
 
 /** Any row ticked in Gmail's list (then e is Gmail's own: archive the selection). */
@@ -260,6 +272,14 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       return;
     }
     const plainD = e.key === 'd' && !e.shiftKey;
+    if ((e.key === '#' || plainD) && inTrashOrSpam()) {
+      if (!plainD || isTypingTarget(e) || e.ctrlKey || e.metaKey || e.altKey) return; // # stays Gmail's own
+      // Never Gmail's d (compose in a new tab), and no delete forever from a d.
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      return log(e, 'claimed: d in Trash or Spam, ignored');
+    }
     if ((e.key === '#' || plainD) && keyOn('deleteRow') && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e)) {
       // Like e: with no row ticked, delete the row under the cursor.
       // d does the same as #. Gmail's own d (compose in a new tab) never runs:
@@ -298,16 +318,16 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     };
     const open = emailOpen();
 
-    if (e.key === 'e' && keyOn('archiveRow')) {
+    if (e.key === 'e' && keyOn('archiveRow') && !inTrashOrSpam()) {
       // Gmail's e in the list needs a selected row ("No conversations
       // selected"). With none selected, archive the row under the cursor:
       // select it (x), then e. Gmail removes it and keeps the cursor here.
       const t = e.composedPath()[0];
       const row = t instanceof Element ? t.closest('tr.zA') : null;
       if (open || !row || anyRowChecked()) return;
-      if (activeKey.peek() === HOME_KEY) {
-        // Home doesn't care about the inbox: the row stays, only its Inbox chip goes.
-        claim('archive cursor row in place (Home)');
+      if (!archiveRemovesRow()) {
+        // Home, a label, Sent, a search: Gmail keeps the row, only its Inbox chip goes.
+        claim('archive cursor row in place');
         archiveInPlace(row as HTMLElement);
         return;
       }

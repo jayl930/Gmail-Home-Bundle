@@ -26,3 +26,18 @@ export function listHash(h = location.hash): string {
 export function threadInHash(h = location.hash): boolean {
   return listHash(h) !== viewHash(h);
 }
+
+/**
+ * Trash or Spam (the folder, or a search in it): archiving there does
+ * nothing, and Gmail's # in Trash deletes forever. Leave e, d and # to Gmail
+ * (QA 2026-12-11: e in Trash slid the row out and left it ticked).
+ */
+export function inTrashOrSpam(h = location.hash): boolean {
+  let l = listHash(h).toLowerCase();
+  try {
+    l = decodeURIComponent(l.replace(/\+/g, ' '));
+  } catch {
+    /* keep it as it is */
+  }
+  return /^#(trash|spam)(\/|$)/.test(l) || /\bin:(trash|spam)\b/.test(l);
+}
