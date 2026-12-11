@@ -206,7 +206,11 @@ export default defineContentScript({
     ctx.onInvalidated(stopKeys);
     ctx.onInvalidated(hookGmailRefresh());
 
-    /* ---------- milestone 1 probe (dev) ---------- */
+    /* ---------- milestone 1 probe (dev only) ---------- */
+    // Only with localStorage 'gb-debug' = '1' (then reload the page): an
+    // invisible pill in every user's Gmail caught clicks in the bottom-right
+    // corner (QA 2026-12-11). The install loop turns debug on to use its Reload.
+    if (localStorage.getItem('gb-debug') !== '1') return;
     const probe = await createShadowRootUi(ctx, {
       name: 'gmail-bundles-probe',
       position: 'inline',
@@ -215,8 +219,7 @@ export default defineContentScript({
       onMount(container, _shadow, h) {
         h.dataset.gbHost = '';
         h.dataset.theme = gmailIsDark() ? 'dark' : 'light';
-        // Dev only: the pill stays in the page (the install loop clicks its Reload) but shows only on hover or in debug.
-        if (localStorage.getItem('gb-debug') === '1') h.dataset.debug = '';
+        h.dataset.debug = '';
         render(<ProbeCard />, container);
         return container;
       },
