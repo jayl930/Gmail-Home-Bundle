@@ -7,11 +7,13 @@ import { effect } from '@preact/signals';
 import { DEFAULT_SETTINGS, type BundleSettings, type RowData } from './bundles/group';
 import { DEFAULT_PREFS, inboxRows, inboxSeenAt, prefs, settings, type UiPrefs } from './state';
 import { accountIndex } from './gmail-dom/nav';
+import { EMAIL, accountFromTitle } from './account';
 
-/** The signed-in address, from Gmail's tab title ("Inbox (3) - me@x.com - Gmail"). */
+/** The signed-in address: Gmail's account button, else the tab title. */
 export function accountKey(): string {
-  const m = document.title.match(/[^\s()<>]+@[^\s()<>]+\.[a-z]{2,}/i);
-  return (m?.[0] ?? `u${accountIndex()}`).toLowerCase();
+  const btn = document.querySelector('a[aria-label^="Google Account"]')?.getAttribute('aria-label') ?? '';
+  const fromBtn = btn.match(EMAIL);
+  return (fromBtn?.[fromBtn.length - 1]?.toLowerCase() ?? accountFromTitle(document.title) ?? `u${accountIndex()}`).toLowerCase();
 }
 
 /**
