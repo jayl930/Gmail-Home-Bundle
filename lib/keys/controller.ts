@@ -244,7 +244,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       if (isTypingTarget(e)) return;
       if (!keyOn(e.key.toLowerCase() === 'd' ? 'trashBundle' : 'archiveBundle')) return;
       const t = e.composedPath()[0];
-      const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]'));
+      // The list, or an open email: in full view focus sits on Gmail's
+      // scroller around the main area (div.Tm.aeJ), not inside it. Missing
+      // that let Gmail take Shift+E as a plain e (QA 2026-12-11).
+      const inPanel = e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.gbHost !== undefined);
+      const inReader = emailOpen() && !inPanel && t instanceof Element && !t.closest('[role="navigation"]') && (t.contains(readerRoot()) || !!readerRoot()?.contains(t) || !!readerScroller()?.contains(t));
+      const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]')) || inReader;
       const b = bundles.peek().find((x) => x.key === activeKey.peek());
       if (!inList) return;
       seen.add(e);
