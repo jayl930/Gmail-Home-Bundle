@@ -42,6 +42,35 @@ console.log('before unstar', JSON.stringify(await heads()));
 await page.evaluate(() => { const r = [...document.querySelectorAll('tr.zA')].find(r => r.querySelector('.bog').textContent === 'Receipt'); r.querySelector('td.apU span').setAttribute('aria-label', 'Not starred'); r.appendChild(document.createElement('td')); });
 await page.waitForTimeout(800);
 console.log('after unstar', JSON.stringify(await heads()), JSON.stringify((await state()).visual));
+// e in Home (2026-12-11): the row stays where it is, only its Inbox chip goes, and it ends unticked.
+// Act like real Gmail in a search: e keeps the row (ticked) and drops its Inbox chip.
+await page.evaluate(() => {
+  addEventListener('keydown', (e) => {
+    if (e.keyCode !== 69 || e.isTrusted || !location.hash.startsWith('#search')) return;
+    e.stopImmediatePropagation();
+    const sel = [...document.querySelectorAll('tr.zA')].filter((r) => r.querySelector('[role=checkbox][aria-checked=true]'));
+    setTimeout(() => sel.forEach((r) => r.querySelector('div.at[title="Inbox"]')?.remove()), 100);
+  }, true);
+});
+const target = await page.evaluate(() => {
+  const r = [...document.querySelectorAll('tr.zA')].find((x) => x.querySelector('div.at[title="Inbox"]'));
+  document.querySelector('tr.zA.btb')?.classList.remove('btb');
+  r.classList.add('btb'); r.tabIndex = -1; r.focus();
+  return r.querySelector('.bog').textContent;
+});
+const rowState = () => page.evaluate((s) => {
+  const r = [...document.querySelectorAll('tr.zA')].find((x) => x.querySelector('.bog').textContent === s);
+  return r ? { shown: !!r.offsetParent && getComputedStyle(r).opacity === '1' && !r.hasAttribute('data-gb-out'), inbox: !!r.querySelector('div.at[title="Inbox"]'), ticked: r.querySelector('[role=checkbox]').getAttribute('aria-checked'), keep: r.hasAttribute('data-gb-keep') } : null;
+}, target);
+const rowsBefore = (await state()).visual.length;
+await page.keyboard.press('e');
+const mid = [];
+for (let i = 0; i < 6; i++) { await page.waitForTimeout(60); mid.push(await rowState()); }
+await page.waitForTimeout(600);
+const endState = await rowState();
+const rowsAfter = (await state()).visual.length;
+console.log('archive in Home', target, JSON.stringify(mid), JSON.stringify(endState), rowsBefore, '->', rowsAfter);
+if (mid.some((m) => !m?.shown) || !endState?.shown || endState.inbox || endState.ticked !== 'false' || endState.keep || rowsAfter !== rowsBefore) console.log('FAIL: archived row in Home should stay in place, unticked, without its Inbox chip');
 // Leaving Home takes the sections off.
 await page.evaluate(() => [...document.querySelector('gmail-bundles-panel').shadowRoot.querySelectorAll('.bun')].find(b => b.textContent.includes('Work')).click());
 await page.waitForTimeout(3800);

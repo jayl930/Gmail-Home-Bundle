@@ -17,6 +17,8 @@ import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
 import { archiveBundle, deleteBundle, untickOnReturn } from './bundleArchive';
 import { restoreRows, rowOut } from './rowOut';
+import { archiveInPlace } from './archiveInPlace';
+import { HOME_KEY } from '../bundles/group';
 import { onSwap, snapshotUp } from '../gmail-dom/snapshot';
 import { fillLabel } from './relabel';
 import { setOnMissed } from '../gmail-dom/watch';
@@ -290,6 +292,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       const t = e.composedPath()[0];
       const row = t instanceof Element ? t.closest('tr.zA') : null;
       if (open || !row || anyRowChecked()) return;
+      if (activeKey.peek() === HOME_KEY) {
+        // Home doesn't care about the inbox: the row stays, only its Inbox chip goes.
+        claim('archive cursor row in place (Home)');
+        archiveInPlace(row as HTMLElement);
+        return;
+      }
       claim('archive cursor row');
       // One motion: the row slides out with its tick never showing (lib/keys/rowOut).
       rowOut(row as HTMLElement, () => {
