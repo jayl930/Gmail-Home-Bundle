@@ -23,6 +23,7 @@ function route(){const h=decodeURIComponent(location.hash.replace(/\+/g,' '));co
  const subs=[...h.matchAll(/subject:"([^"]+)"/g)].map(x=>x[1]);if(h.includes('has:nouserlabels'))render('__none');else render(m?m[1]:null,subs);window.__routes=(window.__routes||[]).concat(h);
  setTimeout(()=>{const r=document.querySelector('tr.btb');if(r){r.tabIndex=-1;r.focus()}},120)}
 addEventListener('hashchange',route);route();
+// Like Gmail, archiving leaves focus on the page (body), the cursor stays on a row.
 // Fake Gmail shortcuts: j/k move cursor, o opens reader. Uses keyCode like Gmail.
 document.addEventListener('keydown',e=>{const rows=[...document.querySelectorAll('tr.zA')];const i=rows.findIndex(r=>r.classList.contains('btb'));
  window.__keys=(window.__keys||[]).concat(e.key+':'+e.keyCode+':'+e.isTrusted);
@@ -32,7 +33,7 @@ document.addEventListener('keydown',e=>{const rows=[...document.querySelectorAll
  if(e.key==='*'){window.__star=1;return}
  if(window.__star&&e.type==='keydown'){window.__star=0;const cbs=[...document.querySelectorAll('tr.zA [role=checkbox]')];if(e.keyCode===65)cbs.forEach(c=>c.setAttribute('aria-checked','true'));if(e.keyCode===78)cbs.forEach(c=>c.setAttribute('aria-checked','false'));return}
  if(e.keyCode===88&&rows[i]){const c=rows[i].querySelector('[role=checkbox]');c.setAttribute('aria-checked',c.getAttribute('aria-checked')==='true'?'false':'true')}
- if(e.keyCode===69||e.key==='#'){const sel=[...document.querySelectorAll('tr.zA')].filter(r=>r.querySelector('[role=checkbox][aria-checked=true]'));if(!sel.length){window.__toast='No conversations selected.';return}setTimeout(()=>{sel.forEach(r=>{const id=+r.querySelector('[data-thread-id]').getAttribute('data-thread-id').split(':')[1]-1000;data[id][5]=1;});route()},150)}
+ if(e.keyCode===69||e.key==='#'){const sel=[...document.querySelectorAll('tr.zA')].filter(r=>r.querySelector('[role=checkbox][aria-checked=true]'));if(!sel.length){window.__toast='No conversations selected.';return}setTimeout(()=>{sel.forEach(r=>{const id=+r.querySelector('[data-thread-id]').getAttribute('data-thread-id').split(':')[1]-1000;data[id][5]=1;});route();setTimeout(()=>document.activeElement&&document.activeElement.blur(),200)},150)}
  if(e.keyCode===79){document.getElementById('rd').style.display='block';e.preventDefault()}
 });
 </script></body></html>
