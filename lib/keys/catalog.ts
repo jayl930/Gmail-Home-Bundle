@@ -23,7 +23,7 @@ export const KEYS: KeyInfo[] = [
   { id: 'archiveBundle', keys: ['⇧E'], what: 'Archive bundle', note: 'Every conversation in the open bundle, with Undo' },
   { id: 'trashBundle', keys: ['⇧D'], what: 'Trash bundle', note: 'Every conversation in the open bundle, with Undo' },
   { id: 'archiveRow', keys: ['e'], what: 'Archive the row under the cursor', note: 'Gmail’s e needs a ticked row; this one doesn’t' },
-  { id: 'deleteRow', keys: ['#'], what: 'Delete the row under the cursor', note: 'Same, for Gmail’s #' },
+  { id: 'deleteRow', keys: ['d', '#'], what: 'Delete the row under the cursor', note: 'Or the open email. Gmail’s # needs a ticked row; this one doesn’t' },
   { id: 'pin', keys: ['p'], what: 'Pin', note: 'In the panel' },
   { id: 'refresh', keys: ['r'], what: 'Refresh', note: 'In the panel. Reads every inbox page' },
 ];
