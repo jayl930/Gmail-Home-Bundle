@@ -265,9 +265,21 @@ export function Panel() {
         }}
         onBlur={() => {
           dbg('panel blur', Date.now() < holdUntil.current ? '(held)' : '');
-          if (Date.now() < holdUntil.current) return; // Gmail took focus; we take it back
-          setFocused(false);
-          if (zone.value === 'panel') zone.value = 'list';
+          const leave = () => {
+            setFocused(false);
+            if (zone.value === 'panel') zone.value = 'list';
+          };
+          if (Date.now() >= holdUntil.current) return leave();
+          // Gmail took focus while we hold it; we take it back. If it is still
+          // elsewhere once the hold ends, the panel is not focused any more
+          // (QA 2026-12-11: after Shift+E the panel kept its focused look).
+          const check = () => {
+            const list = listRef.current;
+            if (list && list.getRootNode() instanceof ShadowRoot && (list.getRootNode() as ShadowRoot).activeElement === list) return;
+            if (Date.now() < holdUntil.current) return void setTimeout(check, holdUntil.current - Date.now() + 50);
+            leave();
+          };
+          setTimeout(check, holdUntil.current - Date.now() + 50);
         }}
       >
         {shown.map(({ b, ghost: isGhost }, i) => {
