@@ -1,0 +1,27 @@
+// The footer ··· menu works from the keyboard (QA 2026-12-11).
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const ext = process.argv[2], fixture = fs.readFileSync(process.argv[3], 'utf8');
+const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], viewport: { width: 1280, height: 800 } });
+await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'text/html', body: fixture }));
+const page = await ctx.newPage();
+const errs = []; page.on('pageerror', e => errs.push(String(e)));
+await page.goto('https://mail.google.com/mail/u/0/#inbox');
+await page.waitForTimeout(2500);
+await page.evaluate(() => document.querySelector('gmail-bundles-panel').shadowRoot.querySelector('.dots').click());
+await page.waitForTimeout(300);
+const focused = () => page.evaluate(() => document.querySelector('gmail-bundles-panel').shadowRoot.activeElement?.textContent.trim());
+const first = await focused();
+await page.keyboard.press('ArrowUp');
+const wrapped = await focused();
+await page.keyboard.press('Home');
+for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+const fourth = await focused();
+await page.keyboard.press('Enter');
+await page.waitForTimeout(600);
+const hash = await page.evaluate(() => location.hash);
+const menu = await page.evaluate(() => !!document.querySelector('gmail-bundles-panel').shadowRoot.querySelector('.menu'));
+console.log('first', first, '| ↑', wrapped, '| Home ↓↓↓', fourth, '| Enter', hash, 'menu open', menu);
+if (first !== 'Sent' || wrapped !== 'Settings' || fourth !== 'Trash' || hash !== '#trash' || menu) console.log('FAIL menu keys');
+console.log('errors', errs);
+await ctx.close();

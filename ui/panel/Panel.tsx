@@ -431,6 +431,27 @@ function MoreButton(props: { open: boolean; onToggle: () => void; onClose: () =>
       window.removeEventListener('keydown', esc, true);
     };
   }, [open]);
+  // Arrow keys move through the menu (QA 2026-12-11: it was mouse only).
+  const menuRef = useRef<HTMLDivElement>(null);
+  const items = () => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  useEffect(() => {
+    if (open) items()[0]?.focus({ preventScroll: true });
+  }, [open]);
+  const onMenuKey = (e: KeyboardEvent) => {
+    const all = items();
+    if (!all.length) return;
+    const i = all.indexOf(e.composedPath()[0] as HTMLElement);
+    const to = (n: number) => {
+      e.preventDefault();
+      e.stopPropagation();
+      all[(n + all.length) % all.length]!.focus({ preventScroll: true });
+    };
+    if (e.key === 'ArrowDown') to(i + 1);
+    else if (e.key === 'ArrowUp') to(i < 0 ? -1 : i - 1);
+    else if (e.key === 'Home') to(0);
+    else if (e.key === 'End') to(-1);
+    else if (e.key === 'Tab') onClose();
+  };
   const here = location.hash.split('?')[0];
   return (
     <div class="more" ref={wrap}>
@@ -441,7 +462,7 @@ function MoreButton(props: { open: boolean; onToggle: () => void; onClose: () =>
         </svg>
       </button>
       {open && (
-        <div class="menu" role="menu" aria-label="More">
+        <div class="menu" role="menu" aria-label="More" ref={menuRef} onKeyDown={onMenuKey}>
           {MORE_VIEWS.map((v) => (
             <button
               key={v.hash}
