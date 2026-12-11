@@ -139,6 +139,21 @@ function archiveRemovesRow(): boolean {
   return isInboxView() || (!!k && k !== HOME_KEY);
 }
 
+/**
+ * The row e, d and # act on: the focused row, or, when focus fell back to
+ * the page (Gmail does that after it archives the focused row), the row
+ * under Gmail's cursor. QA 2026-12-11: every second e did nothing.
+ */
+function targetRow(e: Event): HTMLElement | null {
+  const t = e.composedPath()[0];
+  const own = t instanceof Element ? (t.closest('tr.zA') as HTMLElement | null) : null;
+  if (own) return own;
+  if (t !== document.body && t !== document.documentElement) return null;
+  const row = visibleRows().find((r) => r.matches(SEL.cursorRow.join(','))) ?? null;
+  row?.focus({ preventScroll: true });
+  return row;
+}
+
 /** Any row ticked in Gmail's list (then e is Gmail's own: archive the selection). */
 function anyRowChecked(): boolean {
   return visibleRows().some((r) => r.querySelector('[role="checkbox"][aria-checked="true"]'));
@@ -256,7 +271,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       if (isTypingTarget(e)) return;
       if (!keyOn(e.key.toLowerCase() === 'd' ? 'trashBundle' : 'archiveBundle')) return;
       const t = e.composedPath()[0];
-      const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]'));
+      // The list, or an open email: in full view focus sits on Gmail's
+      // scroller around the main area (div.Tm.aeJ), not inside it. Missing
+      // that let Gmail take Shift+E as a plain e (QA 2026-12-11).
+      const inPanel = e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.gbHost !== undefined);
+      const inReader = emailOpen() && !inPanel && t instanceof Element && !t.closest('[role="navigation"]') && (t.contains(readerRoot()) || !!readerRoot()?.contains(t) || !!readerScroller()?.contains(t));
+      const inList = t === document.body || (t instanceof Element && !!t.closest('div[role="main"]')) || inReader;
       const b = bundles.peek().find((x) => x.key === activeKey.peek());
       if (!inList) return;
       seen.add(e);
@@ -284,8 +304,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       // Like e: with no row ticked, delete the row under the cursor.
       // d does the same as #. Gmail's own d (compose in a new tab) never runs:
       // in an open email or on ticked rows it becomes Gmail's #, elsewhere nothing.
-      const t = e.composedPath()[0];
-      const row = t instanceof Element ? t.closest('tr.zA') : null;
+      const row = emailOpen() || anyRowChecked() ? null : targetRow(e);
       if (emailOpen() || !row || anyRowChecked()) {
         if (!plainD) return;
         seen.add(e);
@@ -322,9 +341,8 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       // Gmail's e in the list needs a selected row ("No conversations
       // selected"). With none selected, archive the row under the cursor:
       // select it (x), then e. Gmail removes it and keeps the cursor here.
-      const t = e.composedPath()[0];
-      const row = t instanceof Element ? t.closest('tr.zA') : null;
-      if (open || !row || anyRowChecked()) return;
+      const row = open || anyRowChecked() ? null : targetRow(e);
+      if (!row) return;
       if (!archiveRemovesRow()) {
         // Home, a label, Sent, a search: Gmail keeps the row, only its Inbox chip goes.
         claim('archive cursor row in place');
