@@ -180,8 +180,24 @@ export function syncHomeIfMoved() {
 }
 
 /** Called on every read of the page (lib/gmail-dom/watch). */
+/**
+ * Entering Home (from the panel, a fresh load, a link): once its rows are
+ * sorted into sections, put Gmail's cursor on the first row shown. Gmail
+ * puts it on its own first (newest) row, which may sit in a later section
+ * (QA 2026-12-11: the top section was skipped). Closing an email inside
+ * Home is not entering it: the key stays Home, so the cursor stays put.
+ */
+let lastKey: string | null = null;
+let wantTop = false;
+let topTimer: ReturnType<typeof setTimeout> | undefined;
+
 export function syncHome() {
-  const on = activeKey.peek() === HOME_KEY && homeSectionsOn();
+  const key = activeKey.peek();
+  if (key !== lastKey) {
+    if (key === HOME_KEY) wantTop = true;
+    lastKey = key;
+  }
+  const on = key === HOME_KEY && homeSectionsOn();
   const rows = on ? visibleRows() : [];
   if (!rows.length) {
     // Gmail is loading the next list, or an email is open full view: keep what we set.
@@ -238,6 +254,12 @@ export function syncHome() {
   });
   shown = order;
   heads(table, live);
+  if (wantTop && !emailOpen()) {
+    wantTop = false;
+    // After Gmail has put its own cursor on the new list.
+    clearTimeout(topTimer);
+    topTimer = setTimeout(homeCursorToTop, 150);
+  }
 }
 
 let measure: CanvasRenderingContext2D | null = null;
@@ -291,12 +313,36 @@ function reachable(): HTMLElement[] {
  * Gmail's own j/k step through its date order, so send as many as it takes.
  * Returns false when Home sections aren't on screen (Gmail keeps the key).
  */
+/*
+ * Gmail moves its cursor a moment after each j/k we send. A quick or held
+ * ↑/↓ came in before that, read the old cursor and sent the wrong count, so
+ * the top section could not be reached (QA 2026-12-11). Count from where
+ * the last step sent the cursor while Gmail catches up.
+ */
+let sentTo: { row: HTMLElement; at: number } | null = null;
+const SENT_FRESH_MS = 600;
+
+function cursorRow(domAll: HTMLElement[]): HTMLElement | undefined {
+  const had = domAll.find((r) => r.classList.contains('btb'));
+  const s = sentTo;
+  if (s && s.row !== had && s.row.isConnected && domAll.includes(s.row) && performance.now() - s.at < SENT_FRESH_MS) return s.row;
+  return had;
+}
+
+function sendSteps(delta: number, to: HTMLElement) {
+  for (let k = 0; k < Math.abs(delta); k++) {
+    if (delta > 0) sendPageKey('j', 'KeyJ', 74, false, 'body');
+    else sendPageKey('k', 'KeyK', 75, false, 'body');
+  }
+  sentTo = { row: to, at: performance.now() };
+}
+
 export function homeStep(dir: 1 | -1): boolean {
   if (!homeActive() || (emailOpen() && !splitPane())) return false;
   const vis = reachable();
   if (!vis.length) return false;
   const domAll = [...(tbody?.children ?? [])].filter((r) => r.matches('tr.zA')) as HTMLElement[];
-  const had = domAll.find((r) => r.classList.contains('btb'));
+  const had = cursorRow(domAll);
   // After a fresh load Gmail has no cursor yet: its first j puts one on its
   // first row, so the step starts from there and lands on the first row shown.
   const cur = had ?? domAll[0]!;
@@ -307,10 +353,7 @@ export function homeStep(dir: 1 | -1): boolean {
   const delta = domAll.indexOf(next) - domAll.indexOf(cur);
   if (!delta) return true;
   dbg('home step', dir, 'sends', delta > 0 ? 'j' : 'k', Math.abs(delta));
-  for (let k = 0; k < Math.abs(delta); k++) {
-    if (delta > 0) sendPageKey('j', 'KeyJ', 74, false, 'body');
-    else sendPageKey('k', 'KeyK', 75, false, 'body');
-  }
+  sendSteps(delta, next);
   return true;
 }
 
@@ -322,12 +365,10 @@ export function homeCursorToTop() {
   if (!homeActive()) return;
   const domAll = [...(tbody?.children ?? [])].filter((r) => r.matches('tr.zA')) as HTMLElement[];
   const vis = reachable();
-  const cur = domAll.find((r) => r.classList.contains('btb'));
+  const cur = cursorRow(domAll);
   if (!vis.length || (cur && cur !== domAll[0])) return; // the user moved it: keep it
   if (!cur) sendPageKey('j', 'KeyJ', 74, false, 'body'); // no cursor yet: j makes one on row 1
   const delta = domAll.indexOf(vis[0]!) - (cur ? domAll.indexOf(cur) : 0);
-  for (let k = 0; k < Math.abs(delta); k++) {
-    if (delta > 0) sendPageKey('j', 'KeyJ', 74, false, 'body');
-    else sendPageKey('k', 'KeyK', 75, false, 'body');
-  }
+  if (delta) dbg('home cursor to top', delta);
+  sendSteps(delta, vis[0]!);
 }
