@@ -43,7 +43,8 @@ function installStyle() {
 /** Gmail's Support (?) button block in the top bar: ours goes just before it. */
 function anchor(): HTMLElement | null {
   const sup = document.querySelector<HTMLElement>('header [aria-label="Support"], [aria-label="Support"][role="button"]');
-  return (sup?.closest('.gb_v') as HTMLElement | null) ?? sup?.parentElement?.parentElement ?? null;
+  // Other languages: the Support block's own class (.gb_v.bGJ, verified 2026-12-12).
+  return (sup?.closest('.gb_v') as HTMLElement | null) ?? sup?.parentElement?.parentElement ?? document.querySelector<HTMLElement>('.gb_v.bGJ');
 }
 
 export function installOnOffButton(): () => void {
