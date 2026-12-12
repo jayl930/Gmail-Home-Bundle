@@ -66,6 +66,7 @@ How changes land: [CONTRIBUTING.md](CONTRIBUTING.md).
 | Panel | p | Pin / unpin |
 | Panel | ? | Keyboard shortcuts |
 | Anywhere | \ | Collapse / expand the panel |
+| Anywhere | Shift+\ | Bundles on / off (same as the layers button left of Gmail's ? in the top bar). Off = plain Gmail: no panel, no Home, none of these keys. Every Gmail tab follows, and it stays off after a reload |
 
 In Trash and Spam, e and `#` are Gmail's own and d does nothing. While the bundles refresh, shortcut keys are ignored. All other Gmail keys (`x`, `s`, `l`, `v`, `Shift+I`…) work as usual in the list. Keys can be turned off one by one in Settings (panel footer ··· → Settings).
 

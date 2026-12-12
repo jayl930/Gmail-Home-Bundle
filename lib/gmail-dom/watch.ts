@@ -654,6 +654,9 @@ export function watchGmail(onChange?: () => void): () => void {
   document.addEventListener('keydown', onWiden, true);
   const poll = setInterval(attach, 2000);
   return () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    rescan = () => {};
     mo.disconnect();
     stopPicks();
     clearInterval(poll);
