@@ -171,6 +171,13 @@ export function Panel() {
         handled();
         setSheet((v) => !v);
         return;
+      case '\\':
+        // Collapse / expand from the panel too, as from the list (QA 2026-12-12:
+        // the key layer leaves events from inside the panel to the panel).
+        if (e.shiftKey || !keyOn('collapse')) return;
+        handled();
+        togglePanel();
+        return;
       case 'Escape':
         handled();
         if (sheet) return setSheet(false);
