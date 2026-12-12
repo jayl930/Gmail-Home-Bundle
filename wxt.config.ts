@@ -25,10 +25,12 @@ function buildVersion(): { version: string; version_name: string } {
 // https://wxt.dev/api/config.html
 export default defineConfig({
   manifest: {
-    name: 'Gmail Bundles',
+    name: 'Tidings for Gmail™',
+    short_name: 'Tidings',
     description: "Label bundles beside Gmail's own list, driven by arrow keys.",
     permissions: ['storage'],
     host_permissions: ['https://mail.google.com/*'],
+    icons: { 16: 'icon-16.png', 32: 'icon-32.png', 48: 'icon-48.png', 128: 'icon-128.png' },
     ...buildVersion(),
   },
   vite: () => ({

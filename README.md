@@ -1,6 +1,8 @@
-# Gmail Home Bundle
+# Tidings
 
-A Chrome extension (Manifest V3) that adds a bundles panel beside Gmail's own
+<img src="docs/brand/tidings-icon.svg" width="64" alt="">
+
+Tidings for Gmail™ is a Chrome extension (Manifest V3) that adds a bundles panel beside Gmail's own
 thread list and reader. Bundles group your inbox by label; arrow keys move
 between the panel, the list and the open email. No Gmail API and no server:
 everything comes from the signed-in Gmail tab.
@@ -88,3 +90,5 @@ goes to the console and a "Bundles probe" pill (checks, reload) appears.
 ## Label corrections log
 
 When you change a conversation's labels in Gmail (label menu, Move to, the chips on an open email), the panel records it: date, sender, subject, labels before and after, what was added and removed, and a link to the mail. Changes to one conversation within 5 minutes merge into one entry; one that is undone is dropped. The extension's own label fixes are not logged. `seen` is `live` when the change happened on screen, `later` when it was found changed since the last visit (phone, filter, another tab). Open it in Settings (panel footer ··· → Settings → Label log) and download CSV or JSON, or copy JSON. Stored on this computer, per Gmail account.
+
+Gmail is a trademark of Google LLC. Tidings is not made or endorsed by Google.
