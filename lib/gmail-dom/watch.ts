@@ -34,6 +34,7 @@ export function isInboxView(h = location.hash): boolean {
 }
 
 /** Which bundle's search is on screen, if any. */
+let seen: { key: string; hash: string; at: number } | null = null;
 export function keyForHash(h = location.hash): string | null {
   // Gmail's Trash-and-Spam rerun is not the bundle: don't count it, and let
   // a click on the bundle run the real search again.
@@ -41,7 +42,7 @@ export function keyForHash(h = location.hash): string | null {
   const l = normHash(listHash(h));
   for (const b of bundles.value) {
     const bh = normHash(searchHash(b.query));
-    if (l === bh || l.startsWith(bh + '/p')) return b.key;
+    if (l === bh || l.startsWith(bh + '/p')) return (seen = { key: b.key, hash: l, at: Date.now() }).key;
   }
   // The plain label search (a bookmark, or before missed mail was added) is still that bundle.
   for (const b of bundles.value) {
@@ -49,6 +50,10 @@ export function keyForHash(h = location.hash): string | null {
     const bh = normHash(searchHash(bundleQuery(b.label)));
     if (l === bh || l.startsWith(bh + '/p')) return b.key;
   }
+  // A bundle just emptied (Shift+E, or e on its last mail) leaves the list
+  // while its search is still on screen: it stays the active bundle until the
+  // next list takes over, or the header blinked out for a few frames (QA 2026-12-12).
+  if (seen && seen.hash === l && Date.now() - seen.at < 1500) return seen.key;
   return null;
 }
 
