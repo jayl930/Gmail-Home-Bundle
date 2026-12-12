@@ -23,3 +23,21 @@ describe('listHash', () => {
     expect(threadInHash(LIST)).toBe(false);
   });
 });
+
+describe('inTrashOrSpam', () => {
+  it('knows the Trash and Spam folders, with an open email or a page', async () => {
+    const { inTrashOrSpam } = await import('./hash');
+    expect(inTrashOrSpam('#trash')).toBe(true);
+    expect(inTrashOrSpam(`#spam/${T}`)).toBe(true);
+    expect(inTrashOrSpam('#trash/p2')).toBe(true);
+    expect(inTrashOrSpam('#search/in%3Atrash+from%3Ax')).toBe(true);
+    expect(inTrashOrSpam('#search/in:spam')).toBe(true);
+  });
+  it('leaves other lists alone', async () => {
+    const { inTrashOrSpam } = await import('./hash');
+    expect(inTrashOrSpam('#inbox')).toBe(false);
+    expect(inTrashOrSpam(LIST)).toBe(false);
+    expect(inTrashOrSpam('#label/trashcan')).toBe(false);
+    expect(inTrashOrSpam('#search/subject%3Atrash')).toBe(false);
+  });
+});
