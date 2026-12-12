@@ -10,7 +10,7 @@ import { refreshBundles } from '../../lib/keys/inboxScan';
 import { KEYS, keyOn } from '../../lib/keys/catalog';
 import { accountKey } from '../../lib/persist';
 import { dbg } from '../../lib/debug';
-import { activeKey, allKey, bundles, inboxRows, inboxTotal, inboxUnread, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
+import { activeKey, allKey, shownKey, bundles, inboxRows, inboxTotal, inboxUnread, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
 
 const MIN_W = 208;
 const MAX_W = 440;
@@ -83,7 +83,7 @@ export function Panel() {
 
   // Follow Gmail when the user navigates there by other means.
   useSignalEffect(() => {
-    const k = activeKey.value ?? allKey.value;
+    const k = shownKey.value;
     if (k && zone.peek() !== 'panel') {
       dbg('cursor follows Gmail', k);
       cursor.value = k;
@@ -304,7 +304,7 @@ export function Panel() {
               <BundleRow
                 b={b}
                 rail={rail}
-                active={focused ? cursor.value === b.key : (activeKey.value ?? allKey.value) === b.key}
+                active={focused ? cursor.value === b.key : shownKey.value === b.key}
                 cursor={cursor.value === b.key && focused}
                 onClick={() => {
                   cursor.value = b.key;

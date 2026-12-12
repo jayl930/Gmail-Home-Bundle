@@ -8,9 +8,9 @@
 import { cleanHash, go } from '../gmail-dom/nav';
 import { visibleRows } from '../gmail-dom/selectors';
 import { isInboxView, listHash, listLoading } from '../gmail-dom/watch';
-import { inboxTotal, scanning } from '../state';
+import { activeKey, allKey, heldView, inboxTotal, scanning, shownKey } from '../state';
 import { endHandOff, handOffToSnapshot, rowsIn, rowsOut, setNoteText, showNote, until, wait } from './bundleArchive';
-import { snapshotUp } from '../gmail-dom/snapshot';
+import { dropSnapshot, freezeList, holdSnapshot, snapshotUp } from '../gmail-dom/snapshot';
 import { dbg } from '../debug';
 
 const MAX_PAGES = 20;
@@ -62,8 +62,21 @@ export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<numbe
   const back = cleanHash(location.hash || '#inbox');
   let hidden = false;
   let handedOff = false;
+  let frozen = false;
+  // The list stays as it is while the pages are read under a copy of it,
+  // with the header and the panel highlight held on the same view (Jay's
+  // pick A, 2026-12-12). Only if it can't be copied do the rows go out
+  // behind a note, as before.
   const hide = async (text: string) => {
+    if (frozen) return;
     if (hidden) return setNoteText(text);
+    const view = { key: activeKey.peek(), all: allKey.peek() };
+    if (freezeList(shownKey.peek() ?? '__list', listHash(), !isInboxView())) {
+      frozen = true;
+      heldView.value = view;
+      document.body.classList.add('gb-refreshing');
+      return;
+    }
     hidden = true;
     await rowsOut(visibleRows());
     showNote(text, '');
@@ -107,7 +120,7 @@ export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<numbe
     if (location.hash !== back) {
       go(back);
       // The list we left shows again at once from its snapshot.
-      if (hidden && snapshotUp()) {
+      if (hidden && !frozen && snapshotUp()) {
         handOffToSnapshot();
         handedOff = true;
       }
@@ -117,6 +130,13 @@ export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<numbe
   } finally {
     if (handedOff) endHandOff();
     else if (hidden) rowsIn();
+    if (frozen) {
+      // Back on the view we froze: its own list (or its usual snapshot) takes over.
+      holdSnapshot(false);
+      if (location.hash === back && !listLoading() && visibleRows().length > 0) dropSnapshot(true);
+      heldView.value = null;
+      document.body.classList.remove('gb-refreshing');
+    }
     scanning.value = false;
   }
 }

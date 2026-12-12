@@ -73,6 +73,16 @@ export function installSkin() {
   const st = document.createElement('style');
   st.id = STYLE_ID;
   st.textContent = `
+/* Refresh reads the inbox under a frozen list: Gmail's refresh icon spins (Jay's pick R1, 2026-12-12). */
+body.gb-refreshing div[act="20"] { position: relative; }
+body.gb-refreshing div[act="20"] .asf { opacity: 0 !important; }
+body.gb-refreshing div[act="20"]::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: #e9eef6; }
+body.gb-refreshing div[act="20"]::after {
+  content: ""; position: absolute; inset: 2px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid #d3e3fd; border-top-color: #0b57d0; animation: gb-refresh-spin 800ms linear infinite;
+}
+@keyframes gb-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { body.gb-refreshing div[act="20"]::after { animation-duration: 2400ms; } }
 body.${IN_BUNDLE} div[role="main"] .G-atb .G6 { display: none !important; }
 body.${IN_BUNDLE} div[role="main"] .G-atb { height: auto !important; padding-top: 2px !important; padding-bottom: 16px !important; } /* air between the pager pill and the first row (Jay, 2026-12-08) */
 body.${IN_BUNDLE} div[role="main"] tr.zA div.ar.as:has(> .at[title="Inbox"]) { display: none !important; }

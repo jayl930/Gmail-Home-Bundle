@@ -72,7 +72,7 @@ function boxOf(table: Element, outer: Element) {
 }
 
 /** Remember what a list shows now. `hash` is the list it belongs to; `search` for a bundle search. */
-export function capture(hash: string, search: boolean) {
+export function capture(hash: string, search: boolean): string[] | undefined {
   const rows = visibleRows();
   if (!rows.length) return;
   const ids: string[] = [];
@@ -84,7 +84,12 @@ export function capture(hash: string, search: boolean) {
     into.set(id, cloneRow(r));
   }
   viewIds.set(hash, ids);
-  if (search) {
+  if (search) captureFrame(rows);
+  return ids;
+}
+
+function captureFrame(rows: HTMLElement[]) {
+  {
     const table = rows[0]!.closest('table');
     const main = rows[0]!.closest<HTMLElement>('div[role="main"]');
     if (!table || !main) return;
@@ -220,12 +225,13 @@ body.gb-snap [gh="tm"] { visibility: hidden !important; }
  * Show `key`'s rows over the list now. Returns false when we know too
  * little (never saw a bundle list, or no rows for it).
  */
-export function showSnapshot(key: string, hash: string, opts: { rise?: boolean } = {}): boolean {
+export function showSnapshot(key: string, hash: string, opts: { rise?: boolean; ids?: string[] } = {}): boolean {
+  if (held) return true; // a frozen list stays until it is released
   dropSnapshot(false);
   if (!frame) return false;
   const main = document.querySelector<HTMLElement>('div[role="main"]');
   if (!main) return false;
-  const all = idsFor(key, hash);
+  const all = opts.ids ?? idsFor(key, hash);
   const ids = all.slice(0, MAX_ROWS);
   let rows = ids.map((id) => (key === HOME_KEY && homeSectionsOn() ? fromHome.get(id) : fromSearch.get(id) ?? fromInbox.get(id) ?? fromPage(id))).filter((r): r is HTMLElement => !!r);
   // Missing clones would show a list that jumps on swap; better none at all.
@@ -290,8 +296,26 @@ export function showSnapshot(key: string, hash: string, opts: { rise?: boolean }
   return true;
 }
 
+let held = false;
+/**
+ * Keep the snapshot up whatever Gmail shows under it, until released or
+ * replaced: Refresh reads inbox pages under a frozen copy of the list.
+ */
+export function holdSnapshot(on: boolean) {
+  held = on && !!overlay;
+}
+
+/** Freeze the list on screen as it is now. False if it can't be copied. */
+export function freezeList(key: string, hash: string, search: boolean): boolean {
+  const ids = capture(hash, search);
+  if (!ids?.length || !showSnapshot(key, hash, { ids })) return false;
+  holdSnapshot(true);
+  return true;
+}
+
 /** Take the snapshot down; `swapped` when Gmail's real list is there. */
 export function dropSnapshot(swapped = true) {
+  held = false;
   if (!overlay) return;
   overlay.remove();
   overlay = null;
@@ -309,7 +333,7 @@ export function dropSnapshot(swapped = true) {
  * a few seconds, or if the user went somewhere else.
  */
 export function checkSwap(listReady: boolean) {
-  if (!overlay) return;
+  if (!overlay || held) return;
   if (activeKey.peek() !== target) return dropSnapshot(false);
   if (listReady || Date.now() - shownAt > 5000) dropSnapshot(true);
 }

@@ -45,6 +45,22 @@ export const liveCounts = signal<Record<string, { total: number; unread: number 
 export const activeKey = signal<string | null>(null);
 /** A label bundle's View all search (archived mail too) is on screen: that bundle's key. */
 export const allKey = signal<string | null>(null);
+/**
+ * While Refresh reads the inbox pages behind a frozen copy of the list, the
+ * view the user was on: the panel highlight and the header stay on it
+ * (Jay's pick A, 2026-12-12: the list stays put during a refresh).
+ */
+export const heldView = signal<{ key: string | null; all: string | null } | null>(null);
+/** The bundle the user sees: the held one during a refresh, else Gmail's. */
+export const shownKey = computed(() => {
+  const h = heldView.value;
+  return h ? (h.key ?? h.all) : (activeKey.value ?? allKey.value);
+});
+/** The view on screen is a View all. */
+export const shownAll = computed(() => {
+  const h = heldView.value;
+  return h ? !h.key && !!h.all : !activeKey.value && !!allKey.value;
+});
 export const zone = signal<Zone>('list');
 export const readerOpen = signal(false);
 export const splitView = signal(false);

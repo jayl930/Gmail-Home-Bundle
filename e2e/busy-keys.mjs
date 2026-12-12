@@ -1,4 +1,4 @@
-// While Refresh reads the inbox pages (list hidden behind a note), shortcut
+// While Refresh reads the inbox pages (list frozen, or hidden behind a note), shortcut
 // keys are dropped: e used to archive a row the user could not see (QA 2026-12-11).
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -17,7 +17,8 @@ await page.waitForTimeout(6000);
 await page.click('div[act="20"]');
 const pressed = [];
 for (let i = 0; i < 25; i++) {
-  const busy = await page.evaluate(() => !!document.getElementById('gb-arch-note'));
+  // The list hides behind a note, or (Jay's pick A, 2026-12-12) stays frozen with body.gb-refreshing.
+  const busy = await page.evaluate(() => !!document.getElementById('gb-arch-note') || document.body.classList.contains('gb-refreshing'));
   if (busy) { await page.evaluate(() => document.querySelector('tr.zA.btb')?.focus()); await page.keyboard.press('e'); pressed.push(i); }
   await page.waitForTimeout(150);
 }

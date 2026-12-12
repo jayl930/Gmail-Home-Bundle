@@ -18,7 +18,7 @@ import { persistLabelLog } from '../../lib/labelLog';
 import { bundlesOn, loadOnOff } from '../../lib/onoff';
 import { homeOff } from '../../lib/home/view';
 import { installOnOffButton } from '../../ui/topbar/onOffButton';
-import { activeKey, allKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel, zone } from '../../lib/state';
+import { activeKey, allKey, shownKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel, zone } from '../../lib/state';
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
 import '../../ui/header/header.css';
@@ -251,12 +251,12 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     const bar = toolbarAnchor();
     if (!bar && hdrHost.parentElement === parking && snapshotUp() && !emailOpen()) return; // parked: wait for Gmail's new toolbar
     // A pinned bundle's View all (allKey) keeps its header too.
-    const show = !!bar && (activeKey.peek() ?? allKey.peek()) !== null && !(readerOpen.peek() && !splitView.peek());
+    const show = !!bar && shownKey.peek() !== null && !(readerOpen.peek() && !splitView.peek());
     hdrHost.style.display = show ? 'block' : 'none';
     if (bar && hdrHost.nextElementSibling !== bar) bar.parentElement?.insertBefore(hdrHost, bar);
   };
   fx(() => {
-    const key = activeKey.value ?? allKey.value;
+    const key = shownKey.value;
     const b = key ? bundles.value.find((x) => x.key === key) : undefined;
     // Full-view email: Gmail reuses the toolbar block, so leave its page alone.
     const fullEmail = readerOpen.value && !splitView.value;
@@ -280,7 +280,7 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     if (toolbarAnchor()) return placeHeader();
     // Only while a snapshot bridges a bundle switch. Opening an email also
     // hides the list, and the header must go then (Jay, 2026-12-08: it sat on the email's toolbar).
-    if (lastBox && activeKey.peek() !== null && snapshotUp() && !emailOpen()) {
+    if (lastBox && shownKey.peek() !== null && snapshotUp() && !emailOpen()) {
       Object.assign(parking.style, { left: `${lastBox.left}px`, top: `${lastBox.top}px`, width: `${lastBox.width}px` });
       if (!parking.isConnected) document.body.append(parking);
       parking.append(hdrHost);
