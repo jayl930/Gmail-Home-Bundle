@@ -62,6 +62,19 @@ const strip = ({ el: _el, ...r }: ReturnType<typeof readVisibleRows>[number]): R
  */
 let staleSig: string | null = null;
 let staleUntil = 0;
+/** How long the next navigation may keep showing the old list (see slowNextList). */
+let nextStaleMs = 3000;
+let staleRow: Element | null = null;
+
+/*
+ * Gmail's first search after a page load is slow: Home's results came 3 to 9
+ * seconds after the inbox (measured 2026-12-12). With the usual 3s wait the
+ * inbox rows were then taken for Home's: laid out as Home's sections, counted
+ * as Home, and dropped from the inbox as "archived" when Home's real rows came.
+ */
+export function slowNextList(ms: number) {
+  nextStaleMs = ms;
+}
 let lastList = listHash();
 /** Conversations shown in the current list since we got here. */
 const seenInView = new Set<string>();
@@ -88,7 +101,11 @@ function markNav(to = location.hash) {
   pollAfterNav();
   seenInView.clear();
   staleSig = viewSig();
-  staleUntil = Date.now() + 3000;
+  // On the long wait, a list Gmail drew afresh counts as new even with the
+  // same conversations (a Home that holds the whole inbox).
+  staleRow = nextStaleMs > 3000 ? (visibleRows()[0] ?? null) : null;
+  staleUntil = Date.now() + nextStaleMs;
+  nextStaleMs = 3000;
 }
 
 let rescan: () => void = () => {};
@@ -122,8 +139,10 @@ function viewIsStale(): boolean {
   // Read again when the wait runs out, even if nothing on the page changes.
   clearTimeout(rescanTimer);
   rescanTimer = setTimeout(() => rescan(), Math.max(0, staleUntil - Date.now()) + 50);
-  if (Date.now() > staleUntil || viewSig() !== staleSig) {
+  const redrawn = !!staleRow && visibleRows()[0] !== undefined && visibleRows()[0] !== staleRow;
+  if (Date.now() > staleUntil || redrawn || viewSig() !== staleSig) {
     staleSig = null;
+    staleRow = null;
     return false;
   }
   return true;
@@ -176,7 +195,8 @@ function read() {
       // Otherwise Gmail is still loading: keep the last counts.
     }
   });
-  syncHome();
+  // Not over the previous list's rows: they are not Home's (first load, 2026-12-12).
+  if (!(stale && key === HOME_KEY)) syncHome();
   const ready = !stale && (rowsVisible || open || gmailSaysNoResults());
   if (ready) navReady = true;
   // An open email is never under a snapshot: take one down at once, stale list or not.

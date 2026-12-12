@@ -197,6 +197,9 @@ export default defineContentScript({
     ctx.onInvalidated(stopWatch);
     // Gmail opens on its plain inbox; land on Home instead (Jay, 2026-12-09).
     startOnHome();
+    // The panel has its place now (and Home's start keeps the list hidden as
+    // long as it needs): let Gmail's main area show (entrypoints/gmail-boot.content).
+    document.documentElement.setAttribute('data-gb-ready', '');
 
     /* ---------- keyboard layer ---------- */
     const stopKeys = installKeyLayer({
