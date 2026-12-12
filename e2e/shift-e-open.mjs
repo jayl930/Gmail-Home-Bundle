@@ -4,8 +4,11 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const ext = process.argv[2];
-// Like Gmail: u closes the open email.
-const fixture = fs.readFileSync(process.argv[3], 'utf8').replace("if(e.keyCode===79){", "if(e.keyCode===85){document.getElementById('rd').style.display='none'}if(e.keyCode===79){");
+// Like Gmail's full view: o hides the list while the email is open, u closes
+// the email and shows the list again (live check 2026-12-12: with the list
+// hidden, Shift+E waited for rows that never showed and did nothing).
+const F = "document.querySelector('table.F').style.display";
+const fixture = fs.readFileSync(process.argv[3], 'utf8').replace("if(e.keyCode===79){", `if(e.keyCode===85){document.getElementById('rd').style.display='none';${F}=''}if(e.keyCode===79){${F}='none';`);
 const ctx = await chromium.launchPersistentContext('', { headless: true, channel: 'chromium', args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`], viewport: { width: 1280, height: 800 } });
 await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'text/html', body: fixture }));
 const page = await ctx.newPage();

@@ -216,11 +216,14 @@ async function clearBundle(b: Bundle, how: ClearAction, opts: ClearOpts = {}): P
     const order = bundles.peek().map((x) => x.key);
 
     if (activeKey.peek() !== b.key) go(searchHash(b.query));
-    const ready = await until(() => activeKey.peek() === b.key && !listLoading() && visibleRows().length > 0, 6000);
+    // In full view Gmail hides the list while an email is open: no rows show
+    // until it closes (live check 2026-12-12: Shift+E there did nothing).
+    const ready = await until(() => activeKey.peek() === b.key && !listLoading() && (visibleRows().length > 0 || emailOpen()), 6000);
     if (!ready) return null;
     if (emailOpen()) {
       sendPageKey('u', 'KeyU', 85, false, 'body');
       await until(() => !emailOpen(), 1500);
+      if (!(await until(() => visibleRows().length > 0, 3000))) return null;
     }
     const rows = visibleRows();
     const n = rows.length;
