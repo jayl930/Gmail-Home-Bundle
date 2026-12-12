@@ -48,23 +48,23 @@ How changes land: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 | Where | Key | Does |
 |---|---|---|
-| List | ↑ ↓ | Move Gmail's cursor |
+| List | ↑ ↓ | Move Gmail's cursor (in Home, in the order the sections show) |
 | List | → / Enter | Open the email |
 | List | ← | Go to the bundles panel |
-| List | e | Archive the email under the cursor (Gmail alone needs `x` first) |
-| List or panel | Shift+E | Archive the whole bundle (one page, up to 50): its rows slide out, the bundle folds out of the panel, and the next bundle with mail rises in. Gmail's Undo / `z` brings it back |
-| List or panel | Shift+D | Same, but moves the bundle's mail to Trash (for newsletters and ads). Undo / `z` brings it back |
-| List | `#` | Delete the conversation under the cursor (no need to tick it first) |
-| Panel | r | Refresh: ask Gmail for new mail and re-read the inbox (also the ↻ button; a dot on it means Gmail has unread mail the panel hasn't seen) |
-| Panel | Shift+S | Scan all inbox pages (also the "Scan all" button when counts are partial) |
+| List | e | Archive the email under the cursor (Gmail alone needs `x` first). In Home, a label or a search the row stays and only its Inbox chip goes |
+| List or open email | d / `#` | Move the email under the cursor (or the open one) to Trash. Gmail's own `d` (compose in a new tab) never runs |
+| List, open email or panel | Shift+E | Archive the whole bundle (one page, up to 50): its rows slide out, the bundle folds out of the panel, and the next bundle with mail rises in. Gmail's Undo / `z` brings it back |
+| List, open email or panel | Shift+D | Same, but moves the bundle's mail to Trash (for newsletters and ads). Undo / `z` brings it back |
+| Panel | r | Refresh: ask Gmail for new mail and re-read every inbox page. Gmail's own refresh button above the list does the same |
 | Open email | ↑ ↓ | Scroll |
 | Open email | ← / Esc | Close it, back to where you were |
 | Panel | ↑ ↓ Home End | Move (the list follows) |
 | Panel | → / Enter | Into the list |
 | Panel | p | Pin / unpin |
+| Panel | ? | Keyboard shortcuts |
 | Anywhere | \ | Collapse / expand the panel |
 
-All other Gmail keys (`x`, `#`, `s`, `l`, `v`, `Shift+I`…) work as usual in the list.
+In Trash and Spam, e and `#` are Gmail's own and d does nothing. While the bundles refresh, shortcut keys are ignored. All other Gmail keys (`x`, `s`, `l`, `v`, `Shift+I`…) work as usual in the list. Keys can be turned off one by one in Settings (panel footer ··· → Settings).
 
 ## Rules for the keyboard layer
 
@@ -79,9 +79,11 @@ All other Gmail keys (`x`, `#`, `s`, `l`, `v`, `Shift+I`…) work as usual in th
 `e2e/fake-gmail.html` is a tiny stand-in for Gmail's markup and shortcuts.
 `node e2e/smoke.mjs .output/chrome-mv3 e2e/fake-gmail.html <shots-dir>` loads
 the built extension in headless Chrome against it (needs `playwright`). It
-proves mounting, layout, grouping and the arrow-key flow, not Gmail itself;
-the in-page probe covers real Gmail.
+proves mounting, layout, grouping and the arrow-key flow, not Gmail itself.
+`node e2e/run-all.mjs` runs every script. For real Gmail, set
+`localStorage['gb-debug'] = '1'` in the Gmail tab and reload: a debug trace
+goes to the console and a "Bundles probe" pill (checks, reload) appears.
 
 ## Label corrections log
 
-When you change a conversation's labels in Gmail (label menu, Move to, the chips on an open email), the panel records it: date, sender, subject, labels before and after, what was added and removed, and a link to the mail. Changes to one conversation within 5 minutes merge into one entry; one that is undone is dropped. The extension's own label fixes are not logged. `seen` is `live` when the change happened on screen, `later` when it was found changed since the last visit (phone, filter, another tab). Open it from the panel ("N label changes logged") and download CSV or JSON, or copy JSON. Stored on this computer, per Gmail account.
+When you change a conversation's labels in Gmail (label menu, Move to, the chips on an open email), the panel records it: date, sender, subject, labels before and after, what was added and removed, and a link to the mail. Changes to one conversation within 5 minutes merge into one entry; one that is undone is dropped. The extension's own label fixes are not logged. `seen` is `live` when the change happened on screen, `later` when it was found changed since the last visit (phone, filter, another tab). Open it in Settings (panel footer ··· → Settings → Label log) and download CSV or JSON, or copy JSON. Stored on this computer, per Gmail account.
