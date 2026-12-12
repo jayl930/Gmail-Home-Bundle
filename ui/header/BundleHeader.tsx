@@ -1,4 +1,5 @@
 import { activeKey, allKey, bundles } from '../../lib/state';
+import type { Bundle } from '../../lib/bundles/group';
 import { toggleViewAll } from '../../lib/keys/viewAll';
 import { keyOn } from '../../lib/keys/catalog';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
@@ -8,10 +9,23 @@ import { ROW_STYLE } from '../../lib/gmail-dom/skin';
  * Above Gmail's list while a bundle is open: label square, name, counts,
  * and the bundle actions (same as ⇧E / ⇧D in the panel).
  */
-export function BundleHeader() {
-  const all = !activeKey.value && !!allKey.value;
+/**
+ * The bundle on screen. One just emptied (Shift+E, or e on its last mail)
+ * leaves the bundle list while its search is still on screen for a frame or
+ * two: keep showing it until the next list takes over, or the header blinked
+ * out (QA 2026-12-12).
+ */
+let lastShown: Bundle | undefined;
+export function shownBundle(): Bundle | undefined {
   const key = activeKey.value ?? allKey.value;
   const b = key ? bundles.value.find((x) => x.key === key) : undefined;
+  if (b) lastShown = b;
+  return b ?? (key && lastShown?.key === key ? lastShown : undefined);
+}
+
+export function BundleHeader() {
+  const all = !activeKey.value && !!allKey.value;
+  const b = shownBundle();
   if (!b) return null;
   // Gmail already shows the total (1–11 of 11), so the header only says what is new.
   const fresh = all ? 'All mail' : b.done ? 'All clear' : b.unread ? `${b.unread} new` : '';

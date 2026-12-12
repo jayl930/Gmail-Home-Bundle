@@ -8,7 +8,7 @@ import { go } from '../../lib/gmail-dom/nav';
 import { emailOpen, installPageStyle } from '../../lib/gmail-dom/reader';
 import { dropSnapshot, snapshotUp } from '../../lib/gmail-dom/snapshot';
 import { IN_BUNDLE, PANEL_FOCUS, SKIN, clearPageMarks, installSkin, listCard, setBodyClass, setBundleLabel, toolbarAnchor } from '../../lib/gmail-dom/skin';
-import { BundleHeader } from '../../ui/header/BundleHeader';
+import { BundleHeader, shownBundle } from '../../ui/header/BundleHeader';
 import { setOnMutation, watchGmail } from '../../lib/gmail-dom/watch';
 import { startOnHome } from '../../lib/gmail-dom/startHome';
 import { installKeyLayer } from '../../lib/keys/controller';
@@ -256,8 +256,7 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     if (bar && hdrHost.nextElementSibling !== bar) bar.parentElement?.insertBefore(hdrHost, bar);
   };
   fx(() => {
-    const key = activeKey.value ?? allKey.value;
-    const b = key ? bundles.value.find((x) => x.key === key) : undefined;
+    const b = shownBundle();
     // Full-view email: Gmail reuses the toolbar block, so leave its page alone.
     const fullEmail = readerOpen.value && !splitView.value;
     setBodyClass(IN_BUNDLE, !!b && !fullEmail);
@@ -280,7 +279,7 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     if (toolbarAnchor()) return placeHeader();
     // Only while a snapshot bridges a bundle switch. Opening an email also
     // hides the list, and the header must go then (Jay, 2026-12-08: it sat on the email's toolbar).
-    if (lastBox && activeKey.peek() !== null && snapshotUp() && !emailOpen()) {
+    if (lastBox && (activeKey.peek() ?? allKey.peek()) !== null && snapshotUp() && !emailOpen()) {
       Object.assign(parking.style, { left: `${lastBox.left}px`, top: `${lastBox.top}px`, width: `${lastBox.width}px` });
       if (!parking.isConnected) document.body.append(parking);
       parking.append(hdrHost);
