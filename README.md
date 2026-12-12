@@ -57,6 +57,7 @@ How changes land: [CONTRIBUTING.md](CONTRIBUTING.md).
 | List or open email | d / `#` | Move the email under the cursor (or the open one) to Trash. Gmail's own `d` (compose in a new tab) never runs |
 | List, open email or panel | Shift+E | Archive the whole bundle (one page, up to 50): its rows slide out, the bundle folds out of the panel, and the next bundle with mail rises in. Gmail's Undo / `z` brings it back |
 | List, open email or panel | Shift+D | Same, but moves the bundle's mail to Trash (for newsletters and ads). Undo / `z` brings it back |
+| Pinned bundle | Shift+V | View all: every conversation with the bundle's label, archived ones too, in Gmail's own pages. The header says "All mail" and hides Archive all / Trash all. Shift+V or "Inbox only" goes back |
 | Panel | r | Refresh: ask Gmail for new mail and re-read every inbox page. Gmail's own refresh button above the list does the same |
 | Open email | ↑ ↓ | Scroll |
 | Open email | ← / Esc | Close it, back to where you were |

@@ -24,6 +24,14 @@ describe('groupRows', () => {
     expect(b[1]!.query).toBe(bundleQuery('Q'));
   });
 
+  it('View all searches the label without in:inbox, all labels in parent mode', () => {
+    const leaf = groupRows([row(['3.Projects/1. On-prem'])], { ...DEFAULT_SETTINGS, showNoLabel: false });
+    expect(leaf[0]!.allQuery).toBe('label:3.projects-1.-on-prem');
+    const s = { ...DEFAULT_SETTINGS, nested: 'parent' as const, showNoLabel: false };
+    const parent = groupRows([row(['P/a']), row(['P/b'])], s);
+    expect(parent[0]!.allQuery).toBe('(label:p OR label:p-a OR label:p-b)');
+  });
+
   it('hideDone off keeps bundles with nothing left', () => {
     const s = { ...DEFAULT_SETTINGS, countMode: 'unread' as const, hideDone: false, showNoLabel: false };
     expect(groupRows([row(['A'])], s).map((x) => x.name)).toEqual(['A']);
