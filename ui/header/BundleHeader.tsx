@@ -1,4 +1,4 @@
-import { activeKey, allKey, bundles } from '../../lib/state';
+import { bundles, shownAll, shownKey } from '../../lib/state';
 import type { Bundle } from '../../lib/bundles/group';
 import { toggleViewAll } from '../../lib/keys/viewAll';
 import { keyOn } from '../../lib/keys/catalog';
@@ -17,14 +17,14 @@ import { ROW_STYLE } from '../../lib/gmail-dom/skin';
  */
 let lastShown: Bundle | undefined;
 export function shownBundle(): Bundle | undefined {
-  const key = activeKey.value ?? allKey.value;
+  const key = shownKey.value;
   const b = key ? bundles.value.find((x) => x.key === key) : undefined;
   if (b) lastShown = b;
   return b ?? (key && lastShown?.key === key ? lastShown : undefined);
 }
 
 export function BundleHeader() {
-  const all = !activeKey.value && !!allKey.value;
+  const all = shownAll.value;
   const b = shownBundle();
   if (!b) return null;
   // Gmail already shows the total (1–11 of 11), so the header only says what is new.
