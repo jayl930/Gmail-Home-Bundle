@@ -11,6 +11,7 @@ import { KEYS, keyOn } from '../../lib/keys/catalog';
 import { accountKey } from '../../lib/persist';
 import { dbg } from '../../lib/debug';
 import { activeKey, allKey, bundles, inboxRows, inboxTotal, inboxUnread, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
+import { shortcutsOff, turnOnShortcuts } from '../../lib/gmail-dom/shortcuts';
 
 const MIN_W = 208;
 const MAX_W = 440;
@@ -335,6 +336,7 @@ export function Panel() {
       </div>
 
       {!rail && <Coverage />}
+      {!rail && <ShortcutsOff />}
       {!rail && (
         <footer class="foot">
           <Summary />
@@ -565,6 +567,33 @@ function ResizeHandle() {
     el.addEventListener('pointerup', onUp);
   };
   return <div class="resize" title="Drag to resize" onPointerDown={onDown} />;
+}
+
+/*
+ * Gmail's keyboard shortcuts are off: Tidings' keys can't work. A card at
+ * the bottom of the panel (Jay's pick, 2026-12-12) turns them on.
+ */
+function ShortcutsOff() {
+  const [busy, setBusy] = useState(false);
+  if (!shortcutsOff.value) return null;
+  return (
+    <div class="shortcuts-off" role="status">
+      <b>Keyboard shortcuts are off</b>
+      <span>Tidings keys (E, ⇧E, arrows) need Gmail's shortcuts on.</span>
+      <button
+        type="button"
+        class="turn-on"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await turnOnShortcuts();
+          setBusy(false);
+        }}
+      >
+        {busy ? 'Turning on…' : 'Turn on'}
+      </button>
+    </div>
+  );
 }
 
 /*

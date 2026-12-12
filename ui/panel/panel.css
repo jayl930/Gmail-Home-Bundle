@@ -171,6 +171,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .coverage .tip:hover { text-decoration: underline; }
 
 
+/* ---- Gmail's keyboard shortcuts are off (Jay's pick B, at the bottom) ---- */
+.shortcuts-off {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  margin: 0 10px 6px; padding: 10px 12px; border-radius: var(--r-m);
+  background: var(--bg); box-shadow: 0 0 0 1px var(--line); color: var(--ink-2); font-size: 12px; line-height: 1.4;
+}
+.shortcuts-off b { color: var(--ink); font-weight: 600; font-size: 12.5px; }
+.shortcuts-off .turn-on {
+  margin-top: 6px; border: 0; border-radius: 16px; padding: 6px 14px;
+  background: var(--accent); color: var(--accent-ink); font: 500 12px/1.2 var(--font); cursor: pointer;
+}
+.shortcuts-off .turn-on:hover { box-shadow: 0 1px 2px rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15); }
+.shortcuts-off .turn-on:disabled { opacity: .6; cursor: default; }
+
 /* ---- footer: summary and the keys sheet ---- */
 .foot {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
