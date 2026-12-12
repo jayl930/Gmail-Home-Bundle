@@ -133,6 +133,12 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     },
   });
   panel.mount();
+  // How far Gmail's toast moves right to clear the panel (lib/gmail-dom/skin).
+  const panelWidth = new ResizeObserver(() => {
+    if (live) document.documentElement.style.setProperty('--gb-panel-w', `${Math.round(host.getBoundingClientRect().width)}px`);
+  });
+  panelWidth.observe(host);
+  undo.push(() => panelWidth.disconnect());
   const shadowHost = panel.shadowHost;
 
   let overlay = false;
