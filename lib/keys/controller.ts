@@ -16,6 +16,7 @@ import { emailOpen, readerRoot, splitPane } from '../gmail-dom/reader';
 import { scrollers, sendPageKey } from '../probe/observe';
 import { dbg } from '../debug';
 import { archiveBundle, deleteBundle, untickOnReturn } from './bundleArchive';
+import { toggleViewAll } from './viewAll';
 import { restoreRows, rowOut } from './rowOut';
 import { archiveInPlace } from './archiveInPlace';
 import { HOME_KEY } from '../bundles/group';
@@ -262,9 +263,19 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
    * - In an open email: ↑ ↓ scroll it, Esc closes it.
    * Never in fields, menus or dialogs, and never in Gmail's sidebar.
    */
-  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e', 'E', 'd', 'D', '#', 'j', 'k']);
+  const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'e', 'E', 'd', 'D', '#', 'j', 'k', 'V']);
   const onCapture = (e: KeyboardEvent) => {
     if (!CAPTURED.has(e.key) || !e.isTrusted || keyLayerPaused.value) return;
+    if (e.key === 'V') {
+      // Shift+V in a pinned bundle: View all (archived too), and back.
+      if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e) || !keyOn('viewAll')) return;
+      if (!toggleViewAll()) return;
+      seen.add(e);
+      e.preventDefault();
+      e.stopPropagation();
+      log(e, 'claimed before Gmail: view all');
+      return;
+    }
     const bundleKey = /^[eEdD]$/.test(e.key) && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
     if (bundleKey) {
       // Shift+E in a bundle's list: archive the whole bundle. Shift+D: move it to Trash.

@@ -108,6 +108,21 @@ export function setBundleLabel(label: string | null) {
   if (st.textContent !== css) st.textContent = css;
 }
 
+/**
+ * Bundles turned off: take every class we put on Gmail's page off again
+ * (body states, row marks, the hidden split pane, Home's cards). Our style
+ * sheets stay: every rule in them hangs on one of these classes.
+ */
+export function clearPageMarks() {
+  // First load's skeleton of Home (lib/gmail-dom/skeleton), if bundles go off while it is up.
+  for (const el of document.querySelectorAll('#gb-skel, #gb-skel-out')) el.remove();
+  const ours = (c: string) => c.startsWith('gb-') || c.startsWith('gbh-');
+  for (const el of [document.body, ...document.querySelectorAll<HTMLElement>('[class*="gb-"], [class*="gbh-"]')]) {
+    const drop = [...el.classList].filter(ours);
+    if (drop.length) el.classList.remove(...drop);
+  }
+}
+
 export function setBodyClass(cls: string, on: boolean) {
   if (document.body.classList.contains(cls) !== on) document.body.classList.toggle(cls, on);
 }

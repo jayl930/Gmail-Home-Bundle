@@ -13,7 +13,7 @@ import { capture, captureSoon, checkSwap, noteFrame, showSnapshot, snapshotUp } 
 import { readVisibleRows, SYSTEM_CHIPS } from './rows';
 import { sawLabels } from '../labelLog';
 import { bundleQuery, go, listWidened, noteWidened, searchHash, setBeforeGo } from './nav';
-import { activeKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
+import { activeKey, allKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUnread, liveCounts, prefs, railOverride, readerOpen, settings, splitView } from '../state';
 import { HOME_KEY, NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
 
 import { listHash, threadInHash } from './hash';
@@ -47,6 +47,18 @@ export function keyForHash(h = location.hash): string | null {
   for (const b of bundles.value) {
     if (b.kind !== 'label' || !b.label) continue;
     const bh = normHash(searchHash(bundleQuery(b.label)));
+    if (l === bh || l.startsWith(bh + '/p')) return b.key;
+  }
+  return null;
+}
+
+/** The label bundle whose View all search (no in:inbox) this hash shows, if any. */
+export function allKeyForHash(h = location.hash): string | null {
+  if (listWidened(listHash(h))) return null;
+  const l = normHash(listHash(h));
+  for (const b of bundles.value) {
+    if (b.kind !== 'label' || !b.allQuery) continue;
+    const bh = normHash(searchHash(b.allQuery));
     if (l === bh || l.startsWith(bh + '/p')) return b.key;
   }
   return null;
@@ -167,6 +179,7 @@ function read() {
     splitView.value = open && (rowsVisible || (splitView.peek() && !!splitPane()));
     if (activeKey.peek() !== key) dbg('activeKey', activeKey.peek(), '→', key, location.hash);
     activeKey.value = key;
+    allKey.value = key ? null : allKeyForHash();
     if (stale) return; // still the previous list: wait for Gmail
     if (isInboxView() && rowsVisible) {
       const rows = mergePage(readVisibleRows().map(strip));
@@ -661,6 +674,9 @@ export function watchGmail(onChange?: () => void): () => void {
   document.addEventListener('keydown', onWiden, true);
   const poll = setInterval(attach, 2000);
   return () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    rescan = () => {};
     mo.disconnect();
     stopPicks();
     clearInterval(poll);

@@ -43,6 +43,8 @@ export const inboxTotal = signal<{ total: number | null; pageSize: number } | nu
 export const liveCounts = signal<Record<string, { total: number; unread: number }>>({});
 
 export const activeKey = signal<string | null>(null);
+/** A label bundle's View all search (archived mail too) is on screen: that bundle's key. */
+export const allKey = signal<string | null>(null);
 export const zone = signal<Zone>('list');
 export const readerOpen = signal(false);
 export const splitView = signal(false);
