@@ -254,9 +254,15 @@ function includeMissed(key: string) {
   if (found.size >= 50) return; // a full page: the rest may be on the next one
   const s = settings.peek();
   const have = s.include?.[label] ?? [];
-  const missed = inboxRows
+  const candidates = inboxRows
     .peek()
     .filter((r) => r.id && r.subject && r.labels.includes(label) && !found.has(r.id) && !seenInView.has(r.id) && !have.some((t) => t.id === r.id));
+  // Just brought back by Undo: Gmail's list doesn't put a conversation back
+  // from Trash, but its label is fine. Run the search again rather than
+  // "fix" its label with Gmail's label menu on screen (QA 2026-12-12).
+  const undone = candidates.filter((r) => justUndone(r.id!));
+  const missed = candidates.filter((r) => !justUndone(r.id!));
+  if (undone.length) researchOnce(key, undone.map((r) => r.id!));
   // Conversations added by subject before labels were filled in: fix those too.
   if (!missed.length && !(onMissed && have.length)) return;
   const tag = label + '|' + [...have.map((t) => t.id), ...missed.map((r) => r.id)].join(',');
@@ -339,6 +345,25 @@ function dropGone(rows: { id: string | null }[]) {
 }
 
 let lastDropped: { rows: RowData[]; at: number } | null = null;
+/** Conversations Undo brought back, and when. */
+const undoneAt = new Map<string, number>();
+const UNDONE_MS = 60_000;
+function justUndone(id: string): boolean {
+  const t = undoneAt.get(id);
+  return t !== undefined && Date.now() - t < UNDONE_MS;
+}
+const researched = new Set<string>();
+/** Run the bundle's search again (a new spelling, so Gmail doesn't reuse its list), once per Undo. */
+function researchOnce(key: string, ids: string[]) {
+  const tag = key + '|' + ids.join(',');
+  if (researched.has(tag)) return;
+  researched.add(tag);
+  const b = bundles.peek().find((x) => x.key === key);
+  if (!b) return;
+  const h = searchHash(b.query);
+  dbg('undo: search again for', ids.length, 'conversation(s) back from Undo');
+  go(location.hash === h ? h + '+' : h);
+}
 let lastBundle: string | null = null;
 
 /**
@@ -386,6 +411,7 @@ export function restoreDropped() {
   if (!lastDropped || Date.now() - lastDropped.at > 30000) return;
   const have = new Set(inboxRows.peek().map((r) => r.id));
   const back = lastDropped.rows.filter((r) => !have.has(r.id));
+  for (const r of lastDropped.rows) if (r.id) undoneAt.set(r.id, Date.now());
   lastDropped = null;
   if (!back.length) return;
   dbg('undo: back in the inbox', back.length);
