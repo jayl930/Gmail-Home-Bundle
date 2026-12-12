@@ -27,7 +27,8 @@ import { fillLabel } from './relabel';
 import { setOnMissed } from '../gmail-dom/watch';
 import { restoreDropped } from '../gmail-dom/watch';
 import { homeCursorToTop, homeStep } from '../home/view';
-import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, readerOpen, scanning, splitView, zone } from '../state';
+import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, prefs, readerOpen, scanning, splitView, zone } from '../state';
+import type { Bundle } from '../bundles/group';
 
 const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'menu', 'menuitem', 'spinbutton', 'slider']);
 
@@ -172,6 +173,19 @@ function describeTarget(e: Event): string {
   if (!t || !t.tagName) return String(t);
   const role = t.getAttribute?.('role');
   return t.tagName.toLowerCase() + (role ? `[role=${role}]` : '') + (t.className && typeof t.className === 'string' ? '.' + t.className.split(/\s+/).slice(0, 3).join('.') : '');
+}
+
+/**
+ * The cursor row is the last one in a label bundle: emptying it finishes the
+ * bundle, so do what Shift+E does (fold it, go on to the next one). A plain
+ * e or d there left Gmail's bare "No messages matched" search on screen, with
+ * no bundle and no header (QA 2026-12-12).
+ */
+function lastOfBundle(): Bundle | null {
+  if (!prefs.peek().autoAdvance) return null;
+  const b = bundles.peek().find((x) => x.key === activeKey.peek());
+  if (!b || b.kind === 'home') return null;
+  return visibleRows().length === 1 ? b : null;
 }
 
 export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void }): () => void {
@@ -330,6 +344,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
       seen.add(e);
       e.preventDefault();
       e.stopPropagation();
+      const lastD = lastOfBundle();
+      if (lastD) {
+        log(e, 'claimed before Gmail: delete the last row = trash the bundle');
+        void deleteBundle(lastD);
+        return;
+      }
       log(e, 'claimed before Gmail: delete cursor row');
       rowOut(row as HTMLElement, () => {
         sendPageKey('x', 'KeyX', 88, false, 'active');
@@ -358,6 +378,12 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
         // Home, a label, Sent, a search: Gmail keeps the row, only its Inbox chip goes.
         claim('archive cursor row in place');
         archiveInPlace(row as HTMLElement);
+        return;
+      }
+      const lastE = lastOfBundle();
+      if (lastE) {
+        claim('archive the last row = archive the bundle');
+        void archiveBundle(lastE);
         return;
       }
       claim('archive cursor row');
