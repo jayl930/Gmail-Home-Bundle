@@ -513,8 +513,15 @@ function readInboxUnread(): number | null {
 
 /** Gmail's pager, "1–50 of 234" (or "of many"). */
 function readPager(): { first: number; last: number; total: number | null } | null {
-  const el = [...document.querySelectorAll<HTMLElement>('div[role="main"] .Dj, [gh="tm"] .Dj')].find((e) => e.offsetParent !== null);
-  const nums = el?.innerText.match(/\d[\d,.]*/g)?.map((x) => Number(x.replace(/[,.]/g, '')));
+  // Never our copy of Gmail's toolbar. And textContent, not innerText: while
+  // a snapshot is up (a switch, or the list frozen during Refresh) Gmail's
+  // toolbar is visibility:hidden, and innerText skips hidden text. The pager
+  // read as empty, so Refresh kept an old total and either missed new pages
+  // or waited 8s on a page that doesn't exist (checked live 2026-12-12).
+  const el = [...document.querySelectorAll<HTMLElement>('div[role="main"] .Dj, [gh="tm"] .Dj')].find(
+    (e) => e.offsetParent !== null && !e.closest('#gb-snap, #gb-snap-tb'),
+  );
+  const nums = el?.textContent?.match(/\d[\d,.]*/g)?.map((x) => Number(x.replace(/[,.]/g, '')));
   if (!nums || nums.length < 2) return null;
   return { first: nums[0]!, last: nums[1]!, total: nums[2] ?? null };
 }
