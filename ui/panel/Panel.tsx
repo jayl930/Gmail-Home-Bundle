@@ -52,6 +52,17 @@ export function Panel() {
     }, 900);
     return () => clearTimeout(t);
   }, [gone]);
+  // A bundle that comes back (Undo after Shift+E, new mail with a new label)
+  // folds in where it belongs, rather than pushing the rows below down at
+  // once (QA 2026-12-12). Not on the first list.
+  const seenKeys = useRef<Set<string> | null>(null);
+  const arrived = useRef(new Map<string, number>());
+  if (list.length) {
+    const now = Date.now();
+    if (seenKeys.current) for (const b of list) if (!seenKeys.current.has(b.key) && !(ghost && ghost.bundle.key === b.key)) arrived.current.set(b.key, now);
+    seenKeys.current = new Set(list.map((b) => b.key));
+    for (const [k, t] of arrived.current) if (now - t > 600) arrived.current.delete(k);
+  }
   const cursor = useSignal<string | null>(activeKey.value);
   const listRef = useRef<HTMLDivElement>(null);
   const navTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -304,6 +315,7 @@ export function Panel() {
               <BundleRow
                 b={b}
                 rail={rail}
+                arriving={arrived.current.has(b.key)}
                 active={focused ? cursor.value === b.key : (activeKey.value ?? allKey.value) === b.key}
                 cursor={cursor.value === b.key && focused}
                 onClick={() => {
@@ -353,10 +365,10 @@ export function Panel() {
   );
 }
 
-function BundleRow(props: { b: Bundle; rail: boolean; leaving?: boolean; active: boolean; cursor: boolean; onClick: () => void; onPin: () => void }) {
+function BundleRow(props: { b: Bundle; rail: boolean; leaving?: boolean; arriving?: boolean; active: boolean; cursor: boolean; onClick: () => void; onPin: () => void }) {
   const { b, rail, active, cursor } = props;
   const count = b.kind === 'home' && !b.total ? '' : b.done ? '✓' : String(b.total);
-  const cls = ['bun', b.kind, props.leaving && 'leaving', active && 'on', cursor && 'cur', b.done && 'done', b.unread > 0 && 'unread'].filter(Boolean).join(' ');
+  const cls = ['bun', b.kind, props.leaving && 'leaving', props.arriving && 'arriving', active && 'on', cursor && 'cur', b.done && 'done', b.unread > 0 && 'unread'].filter(Boolean).join(' ');
   const swatch = b.color ? { '--sw': b.color } : undefined;
   const full = b.parent ? `${b.parent}/${b.name}` : b.name;
   const tip = `${full}${b.total ? `: ${b.total}${b.unread ? `, ${b.unread} unread` : ''}` : ''}`;
