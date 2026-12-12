@@ -47,7 +47,11 @@ s = await state();
 expect('off: keys do nothing of ours', !s.panel && s.marks.filter(c => c !== 'gb-panel-focus').length === 0 && !s.marks.includes('gb-panel-focus'));
 
 // Off sticks across a reload.
-await page.reload(); await page.waitForTimeout(4000);
+await page.reload();
+// Off: Gmail's list shows as soon as our script has started, not after the 2.5s first-load fallback.
+await page.waitForFunction(() => document.documentElement.hasAttribute('data-gb-ready'), null, { timeout: 2400 }).catch(() => {});
+expect('off: list not held hidden', await page.evaluate(() => getComputedStyle(document.querySelector('div[role="main"]')).visibility === 'visible' && performance.now() < 2400));
+await page.waitForTimeout(3000);
 s = await state();
 expect('off after reload', s.button && !s.panel && s.marks.length === 0);
 

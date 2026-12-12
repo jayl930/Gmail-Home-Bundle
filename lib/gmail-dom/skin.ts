@@ -114,6 +114,8 @@ export function setBundleLabel(label: string | null) {
  * sheets stay: every rule in them hangs on one of these classes.
  */
 export function clearPageMarks() {
+  // First load's skeleton of Home (lib/gmail-dom/skeleton), if bundles go off while it is up.
+  for (const el of document.querySelectorAll('#gb-skel, #gb-skel-out')) el.remove();
   const ours = (c: string) => c.startsWith('gb-') || c.startsWith('gbh-');
   for (const el of [document.body, ...document.querySelectorAll<HTMLElement>('[class*="gb-"], [class*="gbh-"]')]) {
     const drop = [...el.classList].filter(ours);

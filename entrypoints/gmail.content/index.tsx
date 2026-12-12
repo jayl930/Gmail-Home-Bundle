@@ -63,6 +63,8 @@ export default defineContentScript({
         .catch((e) => console.error('[gmail-bundles] on/off', e));
     };
     effect(() => apply(bundlesOn.value));
+    // Bundles off: plain Gmail, nothing to wait for (entrypoints/gmail-boot.content).
+    if (!bundlesOn.peek()) markReady();
     ctx.onInvalidated(() => {
       stop?.();
       stop = null;
@@ -295,6 +297,9 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
   // Gmail opens on its plain inbox; land on Home instead (Jay, 2026-12-09).
   // Turning bundles on from the plain inbox lands there too.
   startOnHome();
+  // The panel has its place now (and Home's start keeps the list hidden as
+  // long as it needs): let Gmail's main area show.
+  markReady();
 
   /* ---------- keyboard layer ---------- */
   const stopKeys = installKeyLayer({
@@ -350,4 +355,13 @@ function waitFor<T>(fn: () => T | null, timeout: number): Promise<T | null> {
     };
     tick();
   });
+}
+
+/**
+ * Gmail's main area is hidden from document_start until this (see
+ * entrypoints/gmail-boot.content): an attribute, not a gb- class, so turning
+ * bundles off (which clears our classes) never hides Gmail again.
+ */
+function markReady() {
+  document.documentElement.setAttribute('data-gb-ready', '');
 }

@@ -21,6 +21,7 @@ import { searchHash, go } from '../gmail-dom/nav';
 import { sendPageKey } from '../probe/observe';
 import { activeKey, settings } from '../state';
 import { dbg } from '../debug';
+import { rememberHomeShape } from '../gmail-dom/skeleton';
 import { OTHER_ID, planSections, sectionOf, type RowFacts, type SectionPlan } from './query';
 
 const STYLE_ID = 'gmail-bundles-home-style';
@@ -301,6 +302,7 @@ function heads(table: HTMLElement, groups: Group[]) {
   if (sig !== headSig) {
     headSig = sig;
     dbg('home sections', sig);
+    rememberHomeShape(groups.map((g) => ({ name: g.name, count: g.rows.length })));
   }
 }
 
