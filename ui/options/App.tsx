@@ -68,7 +68,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.title = `${SECTIONS.find((s) => s.id === section)!.name} - Gmail Bundles settings`;
+    document.title = `${SECTIONS.find((s) => s.id === section)!.name} - Tidings settings`;
     scrollTo(0, 0);
   }, [section]);
 
