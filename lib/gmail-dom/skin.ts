@@ -1,3 +1,4 @@
+import { cssString, localName } from './system';
 /**
  * Page styles that make Gmail's own list sit with our panel as one surface
  * (design picks, 2026-12-07). CSS only: nothing here runs per email.
@@ -104,9 +105,9 @@ export function setBundleLabel(label: string | null) {
     st.id = DYN_ID;
     document.head.append(st);
   }
-  const css = label
-    ? `body.${IN_BUNDLE} div[role="main"] tr.zA div.ar.as:has(> .at[title="${label.replace(/["\\]/g, '\\$&')}"]) { display: none !important; }`
-    : '';
+  // The bundle's own chip, and the Inbox chip in the page's language (English is in the fixed skin).
+  const hide = [label, localName('Inbox') !== 'Inbox' ? localName('Inbox') : null].filter((x): x is string => !!x);
+  const css = label ? hide.map((n) => `body.${IN_BUNDLE} div[role="main"] tr.zA div.ar.as:has(> .at[title=${cssString(n)}]) { display: none !important; }`).join('\n') : '';
   if (st.textContent !== css) st.textContent = css;
 }
 

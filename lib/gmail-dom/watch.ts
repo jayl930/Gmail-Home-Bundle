@@ -17,6 +17,7 @@ import { activeKey, allKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUn
 import { HOME_KEY, NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
 
 import { listHash, threadInHash } from './hash';
+import { isInboxName, navLink } from './system';
 
 export { listHash, threadInHash, viewHash } from './hash';
 
@@ -473,9 +474,15 @@ function pageNumber(): number {
 /*
  * Gmail's sidebar Inbox link carries its unread count in aria-label
  * ("Inbox 22 unread", verified 2026-12-07; 0 shows as plain "Inbox").
- * English only for now: other languages give null and no hint.
+ * In any language, the count is also the .bsU beside the link (none at 0,
+ * verified 2026-12-12).
  */
 function readInboxUnread(): number | null {
+  const link = navLink('Inbox');
+  if (link) {
+    const n = link.closest('.TO')?.querySelector('.bsU')?.textContent?.replace(/[^\d]/g, '') ?? '';
+    return n ? Number(n) : 0;
+  }
   const a = [...document.querySelectorAll('[aria-label^="Inbox"]')].map((e) => e.getAttribute('aria-label')!).find((l) => /^Inbox( \d|$)/.test(l.trim()));
   if (!a) return null;
   const m = a.match(/^Inbox\s+([\d,]+)\s+unread/i);
@@ -607,7 +614,7 @@ export function undoToast(): string {
 function openHasInboxChip(): boolean | null {
   const h = document.querySelector('h2.hP[data-thread-perm-id]');
   if (!h) return null;
-  return !!h.parentElement?.querySelector('.hN[data-name="Inbox"]');
+  return [...(h.parentElement?.querySelectorAll('.hN[data-name]') ?? [])].some((c) => isInboxName(c.getAttribute('data-name')!));
 }
 let chipOf: { id: string; inbox: boolean } | null = null;
 

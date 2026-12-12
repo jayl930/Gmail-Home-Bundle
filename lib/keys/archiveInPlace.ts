@@ -9,6 +9,7 @@
  */
 import { dbg } from '../debug';
 import { sendPageKey } from '../probe/observe';
+import { isInboxName } from '../gmail-dom/system';
 
 const KEEP = 'data-gb-keep';
 const STYLE_ID = 'gmail-bundles-keep-style';
@@ -34,7 +35,7 @@ ${R}.gbh-row:hover::after { background: #e9eef6 !important; }`;
   document.head.append(st);
 }
 
-const hasInboxChip = (row: Element) => !!row.querySelector('div.at[title="Inbox"]');
+const hasInboxChip = (row: Element) => [...row.querySelectorAll('div.at[title]')].some((c) => isInboxName(c.getAttribute('title')!));
 // Gmail re-renders the checkbox when it ticks: always look it up again.
 const ticked = (row: Element) =>
   row.classList.contains('x7') || row.querySelector('[role="checkbox"]')?.getAttribute('aria-checked') === 'true';
