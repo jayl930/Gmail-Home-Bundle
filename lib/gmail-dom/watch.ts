@@ -110,6 +110,11 @@ function markNav(to = location.hash) {
   if (key && (threadInHash(to) || emailOpen())) dbg('no snapshot for', key, ': a conversation is open');
   else if (key && showSnapshot(key, here)) dbg('snapshot for', key);
   else if (key) dbg('no snapshot for', key);
+  else {
+    // View all of a pinned bundle: keep a list on screen while Gmail searches.
+    const all = allKeyForHash(to);
+    if (all && !threadInHash(to) && !emailOpen() && showSnapshot(all, here, { viewAll: true })) dbg('snapshot for view all', all);
+  }
   pollAfterNav();
   seenInView.clear();
   staleSig = viewSig();

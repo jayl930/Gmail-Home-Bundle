@@ -22,7 +22,8 @@ function route(){const h=decodeURIComponent(location.hash.replace(/\+/g,' '));co
  const mq=h.match(/label:"([^"]+)"/),mh=h.match(/label:([^\s"]+)/);const m=mq?mq:mh?[0,Object.keys(colors).find(l=>hy(l)===mh[1])||'__nomatch']:null;document.getElementById('rd').style.display='none';
  const subs=[...h.matchAll(/subject:"([^"]+)"/g)].map(x=>x[1]);if(h.includes('has:nouserlabels'))render('__none');else render(m?m[1]:null,subs);window.__routes=(window.__routes||[]).concat(h);
  setTimeout(()=>{const r=document.querySelector('tr.btb');if(r){r.tabIndex=-1;r.focus()}},120)}
-addEventListener('hashchange',route);route();
+// localStorage fake-route-delay (ms): blank the list, then draw it late, like Gmail's search.
+addEventListener('hashchange',()=>{const d=+localStorage.getItem('fake-route-delay')||0;if(!d)return route();document.getElementById('tb').innerHTML='';setTimeout(route,d)});route();
 // Like Gmail, archiving leaves focus on the page (body), the cursor stays on a row.
 // Fake Gmail shortcuts: j/k move cursor, o opens reader. Uses keyCode like Gmail.
 document.addEventListener('keydown',e=>{const rows=[...document.querySelectorAll('tr.zA')];const i=rows.findIndex(r=>r.classList.contains('btb'));

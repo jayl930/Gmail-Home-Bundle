@@ -280,7 +280,7 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     if (toolbarAnchor()) return placeHeader();
     // Only while a snapshot bridges a bundle switch. Opening an email also
     // hides the list, and the header must go then (Jay, 2026-12-08: it sat on the email's toolbar).
-    if (lastBox && activeKey.peek() !== null && snapshotUp() && !emailOpen()) {
+    if (lastBox && (activeKey.peek() ?? allKey.peek()) !== null && snapshotUp() && !emailOpen()) {
       Object.assign(parking.style, { left: `${lastBox.left}px`, top: `${lastBox.top}px`, width: `${lastBox.width}px` });
       if (!parking.isConnected) document.body.append(parking);
       parking.append(hdrHost);
