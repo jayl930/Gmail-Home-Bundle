@@ -14,7 +14,7 @@ import { installKeyLayer } from '../../lib/keys/controller';
 import { hookGmailRefresh } from '../../lib/keys/inboxScan';
 import { accountKey, loadAndPersist } from '../../lib/persist';
 import { persistLabelLog } from '../../lib/labelLog';
-import { activeKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel, zone } from '../../lib/state';
+import { activeKey, allKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel, zone } from '../../lib/state';
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
 import '../../ui/header/header.css';
@@ -153,12 +153,13 @@ export default defineContentScript({
     const placeHeader = () => {
       const bar = toolbarAnchor();
       if (!bar && hdrHost.parentElement === parking && snapshotUp() && !emailOpen()) return; // parked: wait for Gmail's new toolbar
-      const show = !!bar && activeKey.peek() !== null && !(readerOpen.peek() && !splitView.peek());
+      // A pinned bundle's View all (allKey) keeps its header too.
+      const show = !!bar && (activeKey.peek() ?? allKey.peek()) !== null && !(readerOpen.peek() && !splitView.peek());
       hdrHost.style.display = show ? 'block' : 'none';
       if (bar && hdrHost.nextElementSibling !== bar) bar.parentElement?.insertBefore(hdrHost, bar);
     };
     effect(() => {
-      const key = activeKey.value;
+      const key = activeKey.value ?? allKey.value;
       const b = key ? bundles.value.find((x) => x.key === key) : undefined;
       // Full-view email: Gmail reuses the toolbar block, so leave its page alone.
       const fullEmail = readerOpen.value && !splitView.value;
