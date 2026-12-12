@@ -20,6 +20,7 @@ export const KEYS: KeyInfo[] = [
   { keys: ['↑', '↓'], what: 'Next, previous' },
   { keys: ['→'], what: 'Open', note: 'A bundle, then the email under the cursor' },
   { id: 'collapse', keys: ['\\'], what: 'Collapse panel' },
+  { keys: ['⇧\\'], what: 'Bundles on/off', note: 'Same as the layers button in Gmail’s top bar. Off = plain Gmail' },
   { id: 'archiveBundle', keys: ['⇧E'], what: 'Archive bundle', note: 'Every conversation in the open bundle, with Undo' },
   { id: 'trashBundle', keys: ['⇧D'], what: 'Trash bundle', note: 'Every conversation in the open bundle, with Undo' },
   { id: 'archiveRow', keys: ['e'], what: 'Archive the row under the cursor', note: 'Gmail’s e needs a ticked row; this one doesn’t' },
