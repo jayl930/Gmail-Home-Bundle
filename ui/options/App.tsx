@@ -61,6 +61,8 @@ export function App() {
     });
     const onHash = () => setSection(sectionFromHash());
     addEventListener('hashchange', onHash);
+    // The hash may have changed between the first render and now.
+    onHash();
     return () => {
       off();
       removeEventListener('hashchange', onHash);
