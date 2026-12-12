@@ -199,14 +199,20 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     shadowHost.dataset.theme = dark.value ? 'dark' : 'light';
   });
 
+  // Gmail keeps a 16px gutter left of its list card that goes when our slot
+  // stands between them (a sibling rule). Opening and folding start and end
+  // at that width, or the list jumped 16px at the edges (QA 2026-12-12).
+  const mainLeft = () => document.querySelector('div[role="main"]')?.getBoundingClientRect().left ?? null;
+  const leftBefore = mainLeft();
   place();
+  const gutter = !overlay && leftBefore !== null ? Math.max(0, Math.round(leftBefore - host.getBoundingClientRect().left)) : 0;
   if (slide && !overlay) {
-    // Turned on: the panel opens from zero width, the way it folds when collapsed.
+    // Turned on: the panel opens from the gutter's width, the way it folds when collapsed.
     const s = host.style;
     const w = s.width;
     s.setProperty('transition', 'none');
-    s.setProperty('flex', '0 0 0px');
-    s.setProperty('width', '0px');
+    s.setProperty('flex', `0 0 ${gutter}px`);
+    s.setProperty('width', `${gutter}px`);
     s.setProperty('opacity', '0');
     void host.offsetWidth;
     s.setProperty('transition', `${SLIDE}, opacity 200ms cubic-bezier(.2,0,0,1)`);
@@ -324,8 +330,8 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
       // Turned off: the panel folds away, then goes.
       const st = host.style;
       st.setProperty('transition', `${SLIDE}, opacity 120ms linear`);
-      st.setProperty('flex', '0 0 0px');
-      st.setProperty('width', '0px');
+      st.setProperty('flex', `0 0 ${gutter}px`);
+      st.setProperty('width', `${gutter}px`);
       st.setProperty('opacity', '0');
       setTimeout(() => {
         panel.remove();
