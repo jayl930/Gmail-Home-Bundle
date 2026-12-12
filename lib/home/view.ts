@@ -168,6 +168,13 @@ function teardown() {
   document.body.classList.remove(HOME_ON);
 }
 
+/** Bundles turned off: give Gmail its plain list back. */
+export function homeOff() {
+  teardown();
+  lastKey = null;
+  wantTop = false;
+}
+
 /**
  * From the page observer itself, before the browser paints: Gmail swapped
  * Home's tbody (it re-renders now and then), and one frame showed the plain
