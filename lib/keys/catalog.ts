@@ -5,7 +5,7 @@
  */
 import { prefs } from '../state';
 
-export type KeyId = 'collapse' | 'archiveBundle' | 'trashBundle' | 'archiveRow' | 'deleteRow' | 'pin' | 'refresh';
+export type KeyId = 'collapse' | 'archiveBundle' | 'trashBundle' | 'viewAll' | 'archiveRow' | 'deleteRow' | 'pin' | 'refresh';
 
 export interface KeyInfo {
   id?: KeyId;
@@ -22,6 +22,7 @@ export const KEYS: KeyInfo[] = [
   { id: 'collapse', keys: ['\\'], what: 'Collapse panel' },
   { id: 'archiveBundle', keys: ['⇧E'], what: 'Archive bundle', note: 'Every conversation in the open bundle, with Undo' },
   { id: 'trashBundle', keys: ['⇧D'], what: 'Trash bundle', note: 'Every conversation in the open bundle, with Undo' },
+  { id: 'viewAll', keys: ['⇧V'], what: 'View all', note: 'In a pinned bundle: every conversation with its label, archived too. Again: back to the inbox' },
   { id: 'archiveRow', keys: ['e'], what: 'Archive the row under the cursor', note: 'Gmail’s e needs a ticked row; this one doesn’t' },
   { id: 'deleteRow', keys: ['d', '#'], what: 'Delete the row under the cursor', note: 'Or the open email. Gmail’s # needs a ticked row; this one doesn’t' },
   { id: 'pin', keys: ['p'], what: 'Pin', note: 'In the panel' },

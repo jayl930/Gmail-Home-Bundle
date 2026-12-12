@@ -30,6 +30,8 @@ export interface Bundle {
   /** Parent path, shown small, for nested labels. */
   parent?: string;
   query: string;
+  /** Label bundles: the same label search without in:inbox (archived mail too), for View all. */
+  allQuery?: string;
   total: number;
   unread: number;
   important: number;
@@ -173,6 +175,7 @@ export function groupRows(rows: RowData[], s: BundleSettings): Bundle[] {
       query: multi
         ? `in:inbox (${[...new Set([l, ...m])].map((x) => labelTerm(x, 'hyphen')).join(' OR ')})`
         : bundleQuery(l, 'hyphen', (s.include?.[l] ?? []).map((t) => t.subject)),
+      allQuery: multi ? `(${[...new Set([l, ...m])].map((x) => labelTerm(x, 'hyphen')).join(' OR ')})` : labelTerm(l, 'hyphen'),
       color: colors.get(l) ?? '',
       pinned: pinnedKeys.includes(l),
     });
