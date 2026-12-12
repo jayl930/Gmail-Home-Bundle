@@ -3,7 +3,6 @@
  * sidebar's pill highlight, content on one white card. No borders or
  * divider lines anywhere (Jay's rule); spacing and fills separate things.
  */
-@import url("https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&display=swap");
 
 :root {
   --font: "Google Sans", "Google Sans Text", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
