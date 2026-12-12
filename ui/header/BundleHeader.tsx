@@ -1,4 +1,6 @@
-import { activeKey, bundles } from '../../lib/state';
+import { activeKey, allKey, bundles } from '../../lib/state';
+import { toggleViewAll } from '../../lib/keys/viewAll';
+import { keyOn } from '../../lib/keys/catalog';
 import { archiveBundle, deleteBundle } from '../../lib/keys/bundleArchive';
 import { ROW_STYLE } from '../../lib/gmail-dom/skin';
 
@@ -7,11 +9,14 @@ import { ROW_STYLE } from '../../lib/gmail-dom/skin';
  * and the bundle actions (same as ⇧E / ⇧D in the panel).
  */
 export function BundleHeader() {
-  const key = activeKey.value;
+  const all = !activeKey.value && !!allKey.value;
+  const key = activeKey.value ?? allKey.value;
   const b = key ? bundles.value.find((x) => x.key === key) : undefined;
   if (!b) return null;
   // Gmail already shows the total (1–11 of 11), so the header only says what is new.
-  const fresh = b.done ? 'All clear' : b.unread ? `${b.unread} new` : '';
+  const fresh = all ? 'All mail' : b.done ? 'All clear' : b.unread ? `${b.unread} new` : '';
+  const canViewAll = b.kind === 'label' && b.pinned && !!b.allQuery;
+  const vKey = keyOn('viewAll') ? <kbd>⇧V</kbd> : null;
   const full = b.parent ? `${b.parent}/${b.name}` : b.name;
   return (
     <section class={ROW_STYLE === 'B' ? 'bh inset' : 'bh'} aria-label={`Bundle ${b.name}`}>
@@ -25,14 +30,27 @@ export function BundleHeader() {
       <h1 title={full}>{b.name}</h1>
       {fresh && <span class="bh-new">{fresh}</span>}
       <span class="bh-fill" />
-      {b.kind === 'label' && !b.done && (
+      {(canViewAll || (b.kind === 'label' && !b.done && !all)) && (
         <div class="bh-acts">
-          <button class="bh-btn" title="Archive every conversation in this bundle" onClick={() => void archiveBundle(b)}>
-            Archive all <kbd>⇧E</kbd>
-          </button>
-          <button class="bh-btn" title="Move every conversation in this bundle to Trash" onClick={() => void deleteBundle(b)}>
-            Trash all <kbd>⇧D</kbd>
-          </button>
+          {canViewAll && (
+            <button
+              class="bh-btn"
+              title={all ? 'Back to this bundle’s inbox mail' : 'Every conversation with this label, archived ones too'}
+              onClick={() => toggleViewAll()}
+            >
+              {all ? 'Inbox only' : 'View all'} {vKey}
+            </button>
+          )}
+          {!b.done && !all && (
+            <>
+              <button class="bh-btn" title="Archive every conversation in this bundle" onClick={() => void archiveBundle(b)}>
+                Archive all <kbd>⇧E</kbd>
+              </button>
+              <button class="bh-btn" title="Move every conversation in this bundle to Trash" onClick={() => void deleteBundle(b)}>
+                Trash all <kbd>⇧D</kbd>
+              </button>
+            </>
+          )}
         </div>
       )}
     </section>
