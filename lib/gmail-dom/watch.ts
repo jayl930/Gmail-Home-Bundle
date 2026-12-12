@@ -29,8 +29,28 @@ export function normHash(h: string): string {
 }
 
 export function isInboxView(h = location.hash): boolean {
+  return inboxTab(h) !== null;
+}
+
+/** Gmail's inbox category tabs (Primary is #inbox). */
+export const CATEGORY_TABS = ['social', 'promotions', 'updates', 'forums'] as const;
+
+/**
+ * Which part of the inbox a hash shows: '' for the inbox (or its Primary
+ * tab), a category name for another tab (#category/social), null for
+ * anything else. With tabs, each tab lists only its own mail, while bundle
+ * searches (in:inbox) cover all of them, so every tab counts (Jay, 2026-12-12).
+ */
+export function inboxTab(h = location.hash): string | null {
   const l = listHash(h);
-  return l === '' || l === '#' || l === '#inbox' || /^#inbox\/p\d+$/.test(l);
+  if (l === '' || l === '#' || l === '#inbox' || /^#inbox\/p\d+$/.test(l)) return '';
+  const m = l.match(/^#category\/([a-z]+)(?:\/p\d+)?$/);
+  return m && (CATEGORY_TABS as readonly string[]).includes(m[1]!) ? m[1]! : null;
+}
+
+/** Gmail shows its inbox category tabs (Primary, Social...). */
+export function inboxHasTabs(): boolean {
+  return !!document.querySelector('div[role="main"] [role="tablist"]');
 }
 
 /** Which bundle's search is on screen, if any. */
@@ -427,7 +447,8 @@ function upsertInbox() {
  * user opens adds its rows, and none replaces another (page 2 used to
  * replace page 1). When page 1 holds the whole inbox, the rest is dropped.
  */
-const pageIds = new Map<number, string[]>();
+const pageIds = new Map<string, string[]>();
+const pageKey = (tab: string, p: number) => `${CATEGORY_TABS.indexOf(tab as never) + 1}|${String(p).padStart(4, '0')}`;
 
 function pageNumber(): number {
   const m = listHash().match(/\/p(\d+)$/);
@@ -457,28 +478,28 @@ function readPager(): { first: number; last: number; total: number | null } | nu
 
 function mergePage(rows: RowData[]): RowData[] {
   const p = pageNumber();
-  const pager = readPager();
+  const tab = inboxTab() ?? '';
+  const pager = tab === '' ? readPager() : null;
   if (pager) {
     const pageSize = p === 1 ? Math.max(rows.length, pager.last - pager.first + 1) : inboxTotal.peek()?.pageSize ?? 50;
     const t = { total: pager.total, pageSize: p === 1 && pager.total !== null && pager.total <= rows.length ? Math.max(pageSize, 50) : pageSize };
     if (JSON.stringify(t) !== JSON.stringify(inboxTotal.peek())) inboxTotal.value = t;
   }
   const ids = rows.map((r) => r.id).filter((x): x is string => !!x);
-  const whole = p === 1 && (pager ? pager.total !== null && pager.total <= rows.length : rows.length < 50);
-  if (whole) {
-    pageIds.clear();
-    pageIds.set(1, ids);
-    return rows;
-  }
-  // Pages are read at different times: a conversation belongs to the page it was last seen on.
   const here = new Set(ids);
-  for (const [n, list] of pageIds) if (n !== p) pageIds.set(n, list.filter((id) => !here.has(id)));
-  pageIds.set(p, ids);
+  const k = pageKey(tab, p);
+  const whole = p === 1 && (pager ? pager.total !== null && pager.total <= rows.length : rows.length < 50);
+  // One page holds this whole tab: its other pages go (other tabs stay).
+  if (whole) for (const n of [...pageIds.keys()]) if (n.startsWith(k.split('|')[0] + '|')) pageIds.delete(n);
+  // Pages are read at different times: a conversation belongs to the page it was last seen on.
+  for (const [n, list] of pageIds) if (n !== k) pageIds.set(n, list.filter((id) => !here.has(id)));
+  pageIds.set(k, ids);
+  if (whole && pageIds.size === 1) return rows;
   const known = new Map(inboxRows.peek().map((r) => [r.id, r]));
   for (const r of rows) known.set(r.id, r);
   const out: RowData[] = [];
   const used = new Set<string>();
-  for (const n of [...pageIds.keys()].sort((a, b) => a - b)) {
+  for (const n of [...pageIds.keys()].sort()) {
     for (const id of pageIds.get(n)!) {
       const r = known.get(id);
       if (r && !used.has(id)) {
