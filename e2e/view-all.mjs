@@ -9,12 +9,15 @@ await ctx.route('https://mail.google.com/**', r => r.fulfill({ contentType: 'tex
 const page = await ctx.newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.goto('https://mail.google.com/mail/u/0/#inbox');
+// Gmail's toolbar (.G-atb): the header sits above it and shows only when it is there.
+await page.evaluate(() => { const t = document.createElement('div'); t.className = 'G-atb'; t.style.height = '40px'; document.querySelector('[role=main]').prepend(t); });
 await page.waitForTimeout(2000);
 const hash = () => page.evaluate(() => decodeURIComponent(location.hash.replace(/\+/g, ' ')));
 const header = () => page.evaluate(() => {
   const sr = document.querySelector('gmail-bundles-header')?.shadowRoot;
   const bh = sr?.querySelector('.bh');
-  return bh ? { name: bh.querySelector('h1')?.textContent, sub: bh.querySelector('.bh-new')?.textContent ?? '', btns: [...bh.querySelectorAll('.bh-btn')].map(b => b.textContent.replace(/\s+/g, ' ').trim()) } : null;
+  const slot = document.querySelector('.gmail-bundles-header-slot');
+  return bh ? { shown: !!slot && slot.style.display !== 'none' && slot.offsetHeight > 0, name: bh.querySelector('h1')?.textContent, sub: bh.querySelector('.bh-new')?.textContent ?? '', btns: [...bh.querySelectorAll('.bh-btn')].map(b => b.textContent.replace(/\s+/g, ' ').trim()) } : null;
 });
 const clickBtn = (t) => page.evaluate((t) => [...document.querySelector('gmail-bundles-header').shadowRoot.querySelectorAll('.bh-btn')].find(b => b.textContent.startsWith(t))?.click(), t);
 const panelRow = (name) => page.evaluate((n) => [...document.querySelector('gmail-bundles-panel').shadowRoot.querySelectorAll('.bun')].find(b => b.textContent.includes(n)), name);
@@ -31,6 +34,7 @@ await page.evaluate(() => { const r = [...document.querySelector('gmail-bundles-
 await page.waitForTimeout(600);
 const pinned = await header();
 console.log('pinned', JSON.stringify(pinned));
+if (!pinned?.shown) console.log('FAIL the header should be on screen in the bundle');
 if (!pinned?.btns[0]?.startsWith('View all')) console.log('FAIL View all should be the first button');
 
 await clickBtn('View all');
@@ -38,6 +42,8 @@ await page.waitForTimeout(3800);
 const h1 = await hash(), all = await header();
 console.log('view all', h1, JSON.stringify(all));
 if (!/^#search\/label:work$/.test(h1)) console.log('FAIL View all should search label:work without in:inbox');
+if (!all?.shown) console.log('FAIL the header should be on screen in View all');
+if (!(await page.evaluate(() => document.body.className)).includes('gb-in-bundle')) console.log('FAIL body should keep the bundle class in View all');
 if (all?.sub !== 'All mail') console.log('FAIL header should say All mail');
 if (all?.btns.join() !== 'Inbox only ⇧V') console.log('FAIL only Inbox only should show in View all');
 const active = await page.evaluate(() => [...document.querySelector('gmail-bundles-panel').shadowRoot.querySelectorAll('.bun')].find(b => b.textContent.includes('Work')).className);
