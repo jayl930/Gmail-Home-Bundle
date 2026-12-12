@@ -81,7 +81,7 @@ export function ProbeCard() {
   }
 
   return (
-    <section class="card" aria-label="Gmail Bundles probe">
+    <section class="card" aria-label="Tidings probe">
       <header>
         <div>
           <h1>Bundles probe</h1>
