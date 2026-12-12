@@ -22,6 +22,7 @@ import { activeKey, allKey, autoRail, bundles, dark, prefs, railMode, readerOpen
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
 import '../../ui/header/header.css';
+import { checkShortcuts, shortcutsOff } from '../../lib/gmail-dom/shortcuts';
 
 const RAIL_W = 64;
 const SLIDE = 'flex-basis 160ms cubic-bezier(.2,0,0,1), width 160ms cubic-bezier(.2,0,0,1)';
@@ -311,6 +312,9 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
   // The panel has its place now (and Home's start keeps the list hidden as
   // long as it needs): let Gmail's main area show.
   markReady();
+  // Gmail's keyboard shortcuts must be on for our keys: the panel says so if not.
+  void checkShortcuts(() => live);
+  undo.push(() => (shortcutsOff.value = false));
 
   /* ---------- keyboard layer ---------- */
   const stopKeys = installKeyLayer({
