@@ -15,6 +15,7 @@
  */
 import { HOME_KEY } from '../bundles/group';
 import { parseRow, SYSTEM_CHIPS } from '../gmail-dom/rows';
+import { isInboxName } from '../gmail-dom/system';
 import { emailOpen, splitPane } from '../gmail-dom/reader';
 import { visibleRows } from '../gmail-dom/selectors';
 import { searchHash, go } from '../gmail-dom/nav';
@@ -116,11 +117,11 @@ export function rowFacts(el: HTMLElement): RowFacts {
   const star = el.querySelector('td.apU [aria-label]')?.getAttribute('aria-label') ?? '';
   const chips = [...el.querySelectorAll('.ar.as .at')].map((c) => (c.getAttribute('title') || c.textContent || '').trim());
   return {
-    starred: /^starred/i.test(star),
+    starred: !!el.querySelector('td.apU .T-KT-Jp') || /^starred/i.test(star),
     star: star.match(/"([a-z]+-[a-z]+)"/i)?.[1]?.toLowerCase() ?? null,
     important: r.important,
     unread: r.unread,
-    inbox: chips.includes('Inbox'),
+    inbox: chips.some(isInboxName),
     attachment: !!el.querySelector('.brd'),
     labels: r.labels.filter((l) => !SYSTEM_CHIPS.has(l)),
   };

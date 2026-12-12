@@ -1,4 +1,5 @@
 import { q, qa, visibleRows } from './selectors';
+import { isSystemName } from './system';
 
 export interface ThreadRow {
   id: string | null;
@@ -13,7 +14,7 @@ export interface ThreadRow {
 }
 
 /** Labels Gmail shows as chips but that are not user labels. */
-export const SYSTEM_CHIPS = new Set(['Inbox', 'Important', 'Starred', 'Sent', 'Drafts', 'Spam', 'Trash']);
+export const SYSTEM_CHIPS = { has: (n: string) => isSystemName(n) };
 
 export function labelName(chip: Element): string {
   const t = (chip.getAttribute('title') || chip.textContent || '').trim();

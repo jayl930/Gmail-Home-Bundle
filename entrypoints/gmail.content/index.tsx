@@ -8,7 +8,7 @@ import { go } from '../../lib/gmail-dom/nav';
 import { emailOpen, installPageStyle } from '../../lib/gmail-dom/reader';
 import { dropSnapshot, snapshotUp } from '../../lib/gmail-dom/snapshot';
 import { IN_BUNDLE, PANEL_FOCUS, SKIN, clearPageMarks, installSkin, listCard, setBodyClass, setBundleLabel, toolbarAnchor } from '../../lib/gmail-dom/skin';
-import { BundleHeader } from '../../ui/header/BundleHeader';
+import { BundleHeader, shownBundle } from '../../ui/header/BundleHeader';
 import { setOnMutation, watchGmail } from '../../lib/gmail-dom/watch';
 import { startOnHome } from '../../lib/gmail-dom/startHome';
 import { installKeyLayer } from '../../lib/keys/controller';
@@ -18,10 +18,11 @@ import { persistLabelLog } from '../../lib/labelLog';
 import { bundlesOn, loadOnOff } from '../../lib/onoff';
 import { homeOff } from '../../lib/home/view';
 import { installOnOffButton } from '../../ui/topbar/onOffButton';
-import { activeKey, allKey, shownKey, autoRail, bundles, dark, prefs, railMode, readerOpen, splitView, togglePanel, zone } from '../../lib/state';
+import { activeKey, allKey, shownKey, autoRail, dark, prefs, railMode, readerOpen, splitView, togglePanel, zone } from '../../lib/state';
 import '../../ui/probe/probe.css';
 import '../../ui/panel/panel.css';
 import '../../ui/header/header.css';
+import { checkShortcuts, shortcutsOff } from '../../lib/gmail-dom/shortcuts';
 
 const RAIL_W = 64;
 const SLIDE = 'flex-basis 160ms cubic-bezier(.2,0,0,1), width 160ms cubic-bezier(.2,0,0,1)';
@@ -133,6 +134,12 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     },
   });
   panel.mount();
+  // How far Gmail's toast moves right to clear the panel (lib/gmail-dom/skin).
+  const panelWidth = new ResizeObserver(() => {
+    if (live) document.documentElement.style.setProperty('--gb-panel-w', `${Math.round(host.getBoundingClientRect().width)}px`);
+  });
+  panelWidth.observe(host);
+  undo.push(() => panelWidth.disconnect());
   const shadowHost = panel.shadowHost;
 
   let overlay = false;
@@ -199,14 +206,20 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     shadowHost.dataset.theme = dark.value ? 'dark' : 'light';
   });
 
+  // Gmail keeps a 16px gutter left of its list card that goes when our slot
+  // stands between them (a sibling rule). Opening and folding start and end
+  // at that width, or the list jumped 16px at the edges (QA 2026-12-12).
+  const mainLeft = () => document.querySelector('div[role="main"]')?.getBoundingClientRect().left ?? null;
+  const leftBefore = mainLeft();
   place();
+  const gutter = !overlay && leftBefore !== null ? Math.max(0, Math.round(leftBefore - host.getBoundingClientRect().left)) : 0;
   if (slide && !overlay) {
-    // Turned on: the panel opens from zero width, the way it folds when collapsed.
+    // Turned on: the panel opens from the gutter's width, the way it folds when collapsed.
     const s = host.style;
     const w = s.width;
     s.setProperty('transition', 'none');
-    s.setProperty('flex', '0 0 0px');
-    s.setProperty('width', '0px');
+    s.setProperty('flex', `0 0 ${gutter}px`);
+    s.setProperty('width', `${gutter}px`);
     s.setProperty('opacity', '0');
     void host.offsetWidth;
     s.setProperty('transition', `${SLIDE}, opacity 200ms cubic-bezier(.2,0,0,1)`);
@@ -256,8 +269,7 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
     if (bar && hdrHost.nextElementSibling !== bar) bar.parentElement?.insertBefore(hdrHost, bar);
   };
   fx(() => {
-    const key = shownKey.value;
-    const b = key ? bundles.value.find((x) => x.key === key) : undefined;
+    const b = shownBundle();
     // Full-view email: Gmail reuses the toolbar block, so leave its page alone.
     const fullEmail = readerOpen.value && !splitView.value;
     setBodyClass(IN_BUNDLE, !!b && !fullEmail);
@@ -300,6 +312,9 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
   // The panel has its place now (and Home's start keeps the list hidden as
   // long as it needs): let Gmail's main area show.
   markReady();
+  // Gmail's keyboard shortcuts must be on for our keys: the panel says so if not.
+  void checkShortcuts(() => live);
+  undo.push(() => (shortcutsOff.value = false));
 
   /* ---------- keyboard layer ---------- */
   const stopKeys = installKeyLayer({
@@ -324,8 +339,8 @@ async function startBundles(ctx: Ctx, slide: boolean): Promise<() => void> {
       // Turned off: the panel folds away, then goes.
       const st = host.style;
       st.setProperty('transition', `${SLIDE}, opacity 120ms linear`);
-      st.setProperty('flex', '0 0 0px');
-      st.setProperty('width', '0px');
+      st.setProperty('flex', `0 0 ${gutter}px`);
+      st.setProperty('width', `${gutter}px`);
       st.setProperty('opacity', '0');
       setTimeout(() => {
         panel.remove();

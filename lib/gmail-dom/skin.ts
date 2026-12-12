@@ -1,3 +1,4 @@
+import { cssString, localName } from './system';
 /**
  * Page styles that make Gmail's own list sit with our panel as one surface
  * (design picks, 2026-12-07). CSS only: nothing here runs per email.
@@ -96,6 +97,8 @@ body.${IN_BUNDLE} div[role="main"] tr.zA:has(.brd) .bog::after {
   content: ""; display: inline-block; width: 13px; height: 13px; margin-left: 6px; vertical-align: -2px;
   background: currentColor; opacity: 0.55; -webkit-mask: ${CLIP} center / contain no-repeat; mask: ${CLIP} center / contain no-repeat;
 }
+/* Gmail's toast (bottom left, .bAp while it shows) sat over the panel's footer and its ··· menu (QA 2026-12-12): start it at the list, as Gmail does without the panel. */
+body.${SKIN} .bAp .vh { translate: var(--gb-panel-w, 0px) 0; }
 body.${SKIN} div[role="main"] .Nr > .Nt { background: linear-gradient(#e3e6ea, #e3e6ea) center / 1px 100% no-repeat !important; border: 0 !important; box-shadow: none !important; }
 /* We focus the open email's scroller so arrows scroll it; no browser focus ring on it. */
 div.Tm.aeJ:focus, div.Nu.S3:focus { outline: none !important; }
@@ -112,9 +115,9 @@ export function setBundleLabel(label: string | null) {
     st.id = DYN_ID;
     document.head.append(st);
   }
-  const css = label
-    ? `body.${IN_BUNDLE} div[role="main"] tr.zA div.ar.as:has(> .at[title="${label.replace(/["\\]/g, '\\$&')}"]) { display: none !important; }`
-    : '';
+  // The bundle's own chip, and the Inbox chip in the page's language (English is in the fixed skin).
+  const hide = [label, localName('Inbox') !== 'Inbox' ? localName('Inbox') : null].filter((x): x is string => !!x);
+  const css = label ? hide.map((n) => `body.${IN_BUNDLE} div[role="main"] tr.zA div.ar.as:has(> .at[title=${cssString(n)}]) { display: none !important; }`).join('\n') : '';
   if (st.textContent !== css) st.textContent = css;
 }
 
@@ -126,6 +129,7 @@ export function setBundleLabel(label: string | null) {
 export function clearPageMarks() {
   // First load's skeleton of Home (lib/gmail-dom/skeleton), if bundles go off while it is up.
   for (const el of document.querySelectorAll('#gb-skel, #gb-skel-out')) el.remove();
+  document.documentElement.style.removeProperty('--gb-panel-w');
   const ours = (c: string) => c.startsWith('gb-') || c.startsWith('gbh-');
   for (const el of [document.body, ...document.querySelectorAll<HTMLElement>('[class*="gb-"], [class*="gbh-"]')]) {
     const drop = [...el.classList].filter(ours);

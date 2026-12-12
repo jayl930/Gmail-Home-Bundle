@@ -17,6 +17,7 @@ import { activeKey, allKey, bundles, inboxRows, inboxSeenAt, inboxTotal, inboxUn
 import { HOME_KEY, NO_LABEL_KEY, type IncludedThread, type RowData } from '../bundles/group';
 
 import { listHash, threadInHash } from './hash';
+import { isInboxName, navLink } from './system';
 
 export { listHash, threadInHash, viewHash } from './hash';
 
@@ -29,11 +30,32 @@ export function normHash(h: string): string {
 }
 
 export function isInboxView(h = location.hash): boolean {
+  return inboxTab(h) !== null;
+}
+
+/** Gmail's inbox category tabs (Primary is #inbox). */
+export const CATEGORY_TABS = ['social', 'promotions', 'updates', 'forums'] as const;
+
+/**
+ * Which part of the inbox a hash shows: '' for the inbox (or its Primary
+ * tab), a category name for another tab (#category/social), null for
+ * anything else. With tabs, each tab lists only its own mail, while bundle
+ * searches (in:inbox) cover all of them, so every tab counts (Jay, 2026-12-12).
+ */
+export function inboxTab(h = location.hash): string | null {
   const l = listHash(h);
-  return l === '' || l === '#' || l === '#inbox' || /^#inbox\/p\d+$/.test(l);
+  if (l === '' || l === '#' || l === '#inbox' || /^#inbox\/p\d+$/.test(l)) return '';
+  const m = l.match(/^#category\/([a-z]+)(?:\/p\d+)?$/);
+  return m && (CATEGORY_TABS as readonly string[]).includes(m[1]!) ? m[1]! : null;
+}
+
+/** Gmail shows its inbox category tabs (Primary, Social...). */
+export function inboxHasTabs(): boolean {
+  return !!document.querySelector('div[role="main"] [role="tablist"]');
 }
 
 /** Which bundle's search is on screen, if any. */
+let seen: { key: string; hash: string; at: number } | null = null;
 export function keyForHash(h = location.hash): string | null {
   // Gmail's Trash-and-Spam rerun is not the bundle: don't count it, and let
   // a click on the bundle run the real search again.
@@ -41,7 +63,7 @@ export function keyForHash(h = location.hash): string | null {
   const l = normHash(listHash(h));
   for (const b of bundles.value) {
     const bh = normHash(searchHash(b.query));
-    if (l === bh || l.startsWith(bh + '/p')) return b.key;
+    if (l === bh || l.startsWith(bh + '/p')) return (seen = { key: b.key, hash: l, at: Date.now() }).key;
   }
   // The plain label search (a bookmark, or before missed mail was added) is still that bundle.
   for (const b of bundles.value) {
@@ -49,6 +71,10 @@ export function keyForHash(h = location.hash): string | null {
     const bh = normHash(searchHash(bundleQuery(b.label)));
     if (l === bh || l.startsWith(bh + '/p')) return b.key;
   }
+  // A bundle just emptied (Shift+E, or e on its last mail) leaves the list
+  // while its search is still on screen: it stays the active bundle until the
+  // next list takes over, or the header blinked out for a few frames (QA 2026-12-12).
+  if (seen && seen.hash === l && Date.now() - seen.at < 1500) return seen.key;
   return null;
 }
 
@@ -110,6 +136,11 @@ function markNav(to = location.hash) {
   if (key && (threadInHash(to) || emailOpen())) dbg('no snapshot for', key, ': a conversation is open');
   else if (key && showSnapshot(key, here)) dbg('snapshot for', key);
   else if (key) dbg('no snapshot for', key);
+  else {
+    // View all of a pinned bundle: keep a list on screen while Gmail searches.
+    const all = allKeyForHash(to);
+    if (all && !threadInHash(to) && !emailOpen() && showSnapshot(all, here, { viewAll: true })) dbg('snapshot for view all', all);
+  }
   pollAfterNav();
   seenInView.clear();
   staleSig = viewSig();
@@ -254,9 +285,15 @@ function includeMissed(key: string) {
   if (found.size >= 50) return; // a full page: the rest may be on the next one
   const s = settings.peek();
   const have = s.include?.[label] ?? [];
-  const missed = inboxRows
+  const candidates = inboxRows
     .peek()
     .filter((r) => r.id && r.subject && r.labels.includes(label) && !found.has(r.id) && !seenInView.has(r.id) && !have.some((t) => t.id === r.id));
+  // Just brought back by Undo: Gmail's list doesn't put a conversation back
+  // from Trash, but its label is fine. Run the search again rather than
+  // "fix" its label with Gmail's label menu on screen (QA 2026-12-12).
+  const undone = candidates.filter((r) => justUndone(r.id!));
+  const missed = candidates.filter((r) => !justUndone(r.id!));
+  if (undone.length) researchOnce(key, undone.map((r) => r.id!));
   // Conversations added by subject before labels were filled in: fix those too.
   if (!missed.length && !(onMissed && have.length)) return;
   const tag = label + '|' + [...have.map((t) => t.id), ...missed.map((r) => r.id)].join(',');
@@ -339,6 +376,25 @@ function dropGone(rows: { id: string | null }[]) {
 }
 
 let lastDropped: { rows: RowData[]; at: number } | null = null;
+/** Conversations Undo brought back, and when. */
+const undoneAt = new Map<string, number>();
+const UNDONE_MS = 60_000;
+function justUndone(id: string): boolean {
+  const t = undoneAt.get(id);
+  return t !== undefined && Date.now() - t < UNDONE_MS;
+}
+const researched = new Set<string>();
+/** Run the bundle's search again (a new spelling, so Gmail doesn't reuse its list), once per Undo. */
+function researchOnce(key: string, ids: string[]) {
+  const tag = key + '|' + ids.join(',');
+  if (researched.has(tag)) return;
+  researched.add(tag);
+  const b = bundles.peek().find((x) => x.key === key);
+  if (!b) return;
+  const h = searchHash(b.query);
+  dbg('undo: search again for', ids.length, 'conversation(s) back from Undo');
+  go(location.hash === h ? h + '+' : h);
+}
 let lastBundle: string | null = null;
 
 /**
@@ -386,6 +442,7 @@ export function restoreDropped() {
   if (!lastDropped || Date.now() - lastDropped.at > 30000) return;
   const have = new Set(inboxRows.peek().map((r) => r.id));
   const back = lastDropped.rows.filter((r) => !have.has(r.id));
+  for (const r of lastDropped.rows) if (r.id) undoneAt.set(r.id, Date.now());
   lastDropped = null;
   if (!back.length) return;
   dbg('undo: back in the inbox', back.length);
@@ -427,7 +484,8 @@ function upsertInbox() {
  * user opens adds its rows, and none replaces another (page 2 used to
  * replace page 1). When page 1 holds the whole inbox, the rest is dropped.
  */
-const pageIds = new Map<number, string[]>();
+const pageIds = new Map<string, string[]>();
+const pageKey = (tab: string, p: number) => `${CATEGORY_TABS.indexOf(tab as never) + 1}|${String(p).padStart(4, '0')}`;
 
 function pageNumber(): number {
   const m = listHash().match(/\/p(\d+)$/);
@@ -437,9 +495,15 @@ function pageNumber(): number {
 /*
  * Gmail's sidebar Inbox link carries its unread count in aria-label
  * ("Inbox 22 unread", verified 2026-12-07; 0 shows as plain "Inbox").
- * English only for now: other languages give null and no hint.
+ * In any language, the count is also the .bsU beside the link (none at 0,
+ * verified 2026-12-12).
  */
 function readInboxUnread(): number | null {
+  const link = navLink('Inbox');
+  if (link) {
+    const n = link.closest('.TO')?.querySelector('.bsU')?.textContent?.replace(/[^\d]/g, '') ?? '';
+    return n ? Number(n) : 0;
+  }
   const a = [...document.querySelectorAll('[aria-label^="Inbox"]')].map((e) => e.getAttribute('aria-label')!).find((l) => /^Inbox( \d|$)/.test(l.trim()));
   if (!a) return null;
   const m = a.match(/^Inbox\s+([\d,]+)\s+unread/i);
@@ -457,28 +521,28 @@ function readPager(): { first: number; last: number; total: number | null } | nu
 
 function mergePage(rows: RowData[]): RowData[] {
   const p = pageNumber();
-  const pager = readPager();
+  const tab = inboxTab() ?? '';
+  const pager = tab === '' ? readPager() : null;
   if (pager) {
     const pageSize = p === 1 ? Math.max(rows.length, pager.last - pager.first + 1) : inboxTotal.peek()?.pageSize ?? 50;
     const t = { total: pager.total, pageSize: p === 1 && pager.total !== null && pager.total <= rows.length ? Math.max(pageSize, 50) : pageSize };
     if (JSON.stringify(t) !== JSON.stringify(inboxTotal.peek())) inboxTotal.value = t;
   }
   const ids = rows.map((r) => r.id).filter((x): x is string => !!x);
-  const whole = p === 1 && (pager ? pager.total !== null && pager.total <= rows.length : rows.length < 50);
-  if (whole) {
-    pageIds.clear();
-    pageIds.set(1, ids);
-    return rows;
-  }
-  // Pages are read at different times: a conversation belongs to the page it was last seen on.
   const here = new Set(ids);
-  for (const [n, list] of pageIds) if (n !== p) pageIds.set(n, list.filter((id) => !here.has(id)));
-  pageIds.set(p, ids);
+  const k = pageKey(tab, p);
+  const whole = p === 1 && (pager ? pager.total !== null && pager.total <= rows.length : rows.length < 50);
+  // One page holds this whole tab: its other pages go (other tabs stay).
+  if (whole) for (const n of [...pageIds.keys()]) if (n.startsWith(k.split('|')[0] + '|')) pageIds.delete(n);
+  // Pages are read at different times: a conversation belongs to the page it was last seen on.
+  for (const [n, list] of pageIds) if (n !== k) pageIds.set(n, list.filter((id) => !here.has(id)));
+  pageIds.set(k, ids);
+  if (whole && pageIds.size === 1) return rows;
   const known = new Map(inboxRows.peek().map((r) => [r.id, r]));
   for (const r of rows) known.set(r.id, r);
   const out: RowData[] = [];
   const used = new Set<string>();
-  for (const n of [...pageIds.keys()].sort((a, b) => a - b)) {
+  for (const n of [...pageIds.keys()].sort()) {
     for (const id of pageIds.get(n)!) {
       const r = known.get(id);
       if (r && !used.has(id)) {
@@ -571,7 +635,7 @@ export function undoToast(): string {
 function openHasInboxChip(): boolean | null {
   const h = document.querySelector('h2.hP[data-thread-perm-id]');
   if (!h) return null;
-  return !!h.parentElement?.querySelector('.hN[data-name="Inbox"]');
+  return [...(h.parentElement?.querySelectorAll('.hN[data-name]') ?? [])].some((c) => isInboxName(c.getAttribute('data-name')!));
 }
 let chipOf: { id: string; inbox: boolean } | null = null;
 

@@ -7,7 +7,7 @@
  */
 import { cleanHash, go } from '../gmail-dom/nav';
 import { visibleRows } from '../gmail-dom/selectors';
-import { isInboxView, listHash, listLoading } from '../gmail-dom/watch';
+import { CATEGORY_TABS, inboxHasTabs, inboxTab, isInboxView, listHash, listLoading } from '../gmail-dom/watch';
 import { activeKey, allKey, heldView, inboxTotal, scanning, shownKey } from '../state';
 import { endHandOff, handOffToSnapshot, rowsIn, rowsOut, setNoteText, showNote, until, wait } from './bundleArchive';
 import { dropSnapshot, freezeList, holdSnapshot, snapshotUp } from '../gmail-dom/snapshot';
@@ -17,8 +17,15 @@ const MAX_PAGES = 20;
 
 const onPage = (p: number) => () => {
   const h = listHash();
-  const ok = p === 1 ? isInboxView() && !/\/p\d+$/.test(h) : h === `#inbox/p${p}`;
+  const ok = p === 1 ? inboxTab(h) === '' && !/\/p\d+$/.test(h) : h === `#inbox/p${p}`;
   return ok && !listLoading() && visibleRows().length > 0;
+};
+
+/** A category tab's page `p` is on screen (or Gmail says it is empty). */
+const onTab = (tab: string, p: number) => () => {
+  const h = listHash();
+  const ok = inboxTab(h) === tab && (p === 1 ? !/\/p\d+$/.test(h) : h.endsWith(`/p${p}`));
+  return ok && !listLoading() && (visibleRows().length > 0 || !!document.querySelector('div[role="main"] td.TC'));
 };
 
 /** Gmail's own refresh button above the list (div[act="20"], verified 2026-12-07). */
@@ -114,6 +121,20 @@ export async function scanInbox(opts: { refresh?: boolean } = {}): Promise<numbe
         read = p;
         // "of many": stop at the first page that isn't full.
         if (visibleRows().length < size) break;
+      }
+    }
+    // Inbox tabs: Primary was the inbox above; each other tab lists only its own mail.
+    if (inboxHasTabs()) {
+      for (const tab of CATEGORY_TABS) {
+        await hide(`Reading ${tab}…`);
+        setNoteText(`Reading ${tab}…`);
+        for (let p = 1; p <= MAX_PAGES; p++) {
+          go(p === 1 ? `#category/${tab}` : `#category/${tab}/p${p}`);
+          if (!(await until(onTab(tab, p), 4000))) break;
+          await wait(150);
+          read++;
+          if (visibleRows().length < size) break;
+        }
       }
     }
     dbg('scan: read pages', read, opts.refresh ? '(refresh)' : '');

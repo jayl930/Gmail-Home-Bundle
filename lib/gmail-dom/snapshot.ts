@@ -10,7 +10,7 @@
  */
 import { HOME_KEY, NO_LABEL_KEY } from '../bundles/group';
 import { homeSectionsOn } from '../home/view';
-import { activeKey, inboxRows, settings } from '../state';
+import { activeKey, allKey, inboxRows, settings } from '../state';
 import { visibleRows } from './selectors';
 import { dbg } from '../debug';
 
@@ -225,13 +225,19 @@ body.gb-snap [gh="tm"] { visibility: hidden !important; }
  * Show `key`'s rows over the list now. Returns false when we know too
  * little (never saw a bundle list, or no rows for it).
  */
-export function showSnapshot(key: string, hash: string, opts: { rise?: boolean; ids?: string[] } = {}): boolean {
+export function showSnapshot(
+  key: string,
+  hash: string,
+  opts: { rise?: boolean; viewAll?: boolean; ids?: string[] } = {},
+): boolean {
   if (held) return true; // a frozen list stays until it is released
   dropSnapshot(false);
   if (!frame) return false;
   const main = document.querySelector<HTMLElement>('div[role="main"]');
   if (!main) return false;
-  const all = opts.ids ?? idsFor(key, hash);
+  // View all: what it showed last time, or at first the bundle's inbox mail
+  // (Gmail adds the archived ones when its list comes, QA 2026-12-12).
+  const all = opts.ids ?? ((opts.viewAll && viewIds.get(hash)) || idsFor(key, hash));
   const ids = all.slice(0, MAX_ROWS);
   let rows = ids.map((id) => (key === HOME_KEY && homeSectionsOn() ? fromHome.get(id) : fromSearch.get(id) ?? fromInbox.get(id) ?? fromPage(id))).filter((r): r is HTMLElement => !!r);
   // Missing clones would show a list that jumps on swap; better none at all.
@@ -334,7 +340,7 @@ export function dropSnapshot(swapped = true) {
  */
 export function checkSwap(listReady: boolean) {
   if (!overlay || held) return;
-  if (activeKey.peek() !== target) return dropSnapshot(false);
+  if ((activeKey.peek() ?? allKey.peek()) !== target) return dropSnapshot(false);
   if (listReady || Date.now() - shownAt > 5000) dropSnapshot(true);
 }
 

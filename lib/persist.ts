@@ -11,7 +11,8 @@ import { EMAIL, accountFromTitle } from './account';
 
 /** The signed-in address: Gmail's account button, else the tab title. */
 export function accountKey(): string {
-  const btn = document.querySelector('a[aria-label^="Google Account"]')?.getAttribute('aria-label') ?? '';
+  // Its label is "Google Account: Name (address)" in English; other languages still hold the address.
+  const btn = (document.querySelector('a[aria-label^="Google Account"]') ?? document.querySelector('header a[aria-label*="@"], a.gb_C[aria-label*="@"]'))?.getAttribute('aria-label') ?? '';
   const fromBtn = btn.match(EMAIL);
   return (fromBtn?.[fromBtn.length - 1]?.toLowerCase() ?? accountFromTitle(document.title) ?? `u${accountIndex()}`).toLowerCase();
 }

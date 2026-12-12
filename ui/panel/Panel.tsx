@@ -11,6 +11,7 @@ import { KEYS, keyOn } from '../../lib/keys/catalog';
 import { accountKey } from '../../lib/persist';
 import { dbg } from '../../lib/debug';
 import { activeKey, allKey, shownKey, bundles, inboxRows, inboxTotal, inboxUnread, leaving, scanning, inboxSeenAt, prefs, railMode, registerPanelFocus, settings, togglePanel, zone } from '../../lib/state';
+import { shortcutsOff, turnOnShortcuts } from '../../lib/gmail-dom/shortcuts';
 
 const MIN_W = 208;
 const MAX_W = 440;
@@ -52,6 +53,17 @@ export function Panel() {
     }, 900);
     return () => clearTimeout(t);
   }, [gone]);
+  // A bundle that comes back (Undo after Shift+E, new mail with a new label)
+  // folds in where it belongs, rather than pushing the rows below down at
+  // once (QA 2026-12-12). Not on the first list.
+  const seenKeys = useRef<Set<string> | null>(null);
+  const arrived = useRef(new Map<string, number>());
+  if (list.length) {
+    const now = Date.now();
+    if (seenKeys.current) for (const b of list) if (!seenKeys.current.has(b.key) && !(ghost && ghost.bundle.key === b.key)) arrived.current.set(b.key, now);
+    seenKeys.current = new Set(list.map((b) => b.key));
+    for (const [k, t] of arrived.current) if (now - t > 600) arrived.current.delete(k);
+  }
   const cursor = useSignal<string | null>(activeKey.value);
   const listRef = useRef<HTMLDivElement>(null);
   const navTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -170,6 +182,13 @@ export function Panel() {
       case '?':
         handled();
         setSheet((v) => !v);
+        return;
+      case '\\':
+        // Collapse / expand from the panel too, as from the list (QA 2026-12-12:
+        // the key layer leaves events from inside the panel to the panel).
+        if (e.shiftKey || !keyOn('collapse')) return;
+        handled();
+        togglePanel();
         return;
       case 'Escape':
         handled();
@@ -304,6 +323,7 @@ export function Panel() {
               <BundleRow
                 b={b}
                 rail={rail}
+                arriving={arrived.current.has(b.key)}
                 active={focused ? cursor.value === b.key : shownKey.value === b.key}
                 cursor={cursor.value === b.key && focused}
                 onClick={() => {
@@ -335,6 +355,7 @@ export function Panel() {
       </div>
 
       {!rail && <Coverage />}
+      {!rail && <ShortcutsOff />}
       {!rail && (
         <footer class="foot">
           <Summary />
@@ -353,10 +374,10 @@ export function Panel() {
   );
 }
 
-function BundleRow(props: { b: Bundle; rail: boolean; leaving?: boolean; active: boolean; cursor: boolean; onClick: () => void; onPin: () => void }) {
+function BundleRow(props: { b: Bundle; rail: boolean; leaving?: boolean; arriving?: boolean; active: boolean; cursor: boolean; onClick: () => void; onPin: () => void }) {
   const { b, rail, active, cursor } = props;
   const count = b.kind === 'home' && !b.total ? '' : b.done ? '✓' : String(b.total);
-  const cls = ['bun', b.kind, props.leaving && 'leaving', active && 'on', cursor && 'cur', b.done && 'done', b.unread > 0 && 'unread'].filter(Boolean).join(' ');
+  const cls = ['bun', b.kind, props.leaving && 'leaving', props.arriving && 'arriving', active && 'on', cursor && 'cur', b.done && 'done', b.unread > 0 && 'unread'].filter(Boolean).join(' ');
   const swatch = b.color ? { '--sw': b.color } : undefined;
   const full = b.parent ? `${b.parent}/${b.name}` : b.name;
   const tip = `${full}${b.total ? `: ${b.total}${b.unread ? `, ${b.unread} unread` : ''}` : ''}`;
@@ -565,6 +586,33 @@ function ResizeHandle() {
     el.addEventListener('pointerup', onUp);
   };
   return <div class="resize" title="Drag to resize" onPointerDown={onDown} />;
+}
+
+/*
+ * Gmail's keyboard shortcuts are off: Tidings' keys can't work. A card at
+ * the bottom of the panel (Jay's pick, 2026-12-12) turns them on.
+ */
+function ShortcutsOff() {
+  const [busy, setBusy] = useState(false);
+  if (!shortcutsOff.value) return null;
+  return (
+    <div class="shortcuts-off" role="status">
+      <b>Keyboard shortcuts are off</b>
+      <span>Tidings keys (E, ⇧E, arrows) need Gmail's shortcuts on.</span>
+      <button
+        type="button"
+        class="turn-on"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await turnOnShortcuts();
+          setBusy(false);
+        }}
+      >
+        {busy ? 'Turning on…' : 'Turn on'}
+      </button>
+    </div>
+  );
 }
 
 /*

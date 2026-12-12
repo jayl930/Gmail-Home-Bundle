@@ -3,12 +3,14 @@
 .top{height:64px}.row{display:flex;height:calc(100vh - 64px)}
 nav{width:256px;flex:none;background:#eef}
 .col{flex:1;min-width:0;background:#fff;overflow:auto}
+/* Gmail's gutter left of the list card: gone when the panel's slot stands between them. */
+.gut{flex:none;width:0}.gut+.col{margin-left:16px}
 tr.zA td{padding:6px;border-bottom:1px solid #eee}tr.btb{outline:2px solid red}.zE{font-weight:bold}
 .at{padding:0 4px;border-radius:3px}
 .reader{display:none;padding:20px;height:300px;overflow:auto}.reader .a3s{height:2000px}
 </style></head><body>
 <div class="top" style="display:flex;justify-content:flex-end;align-items:center;padding-right:16px"><div class="gb_v" style="display:flex"><a role="button" aria-label="Support" style="display:block;width:40px;height:40px"></a></div><div class="gb_v" style="display:flex"><a role="button" aria-label="Settings" style="display:block;width:40px;height:40px"></a></div></div>
-<div class="row"><div><nav role="navigation">Gmail nav</nav></div>
+<div class="row"><div><nav role="navigation">Gmail nav</nav></div><div class="gut"></div>
 <div class="col"><div role="main"><div class="G-Ni"><div act="20" role="button" aria-label="Refresh" style="display:inline-block;width:20px;height:20px">↻</div></div><table class="F"><tbody id="tb"></tbody></table><div class="nH if reader" id="rd"><h2 class="hP">Subject</h2><div class="a3s">body</div></div></div></div></div>
 <script>
 const data=[['Stratechery','AI chips',['Newsletters'],1],['TLDR','Browsers',['Newsletters'],1],['Linear','3 issues',['Work'],1,1],['Priya','Roadmap',['Work','3.Clients/1. Active/Acme'],0],['Stripe','Receipt',['Receipts'],0],['Mom','Flights',[],1]];
@@ -16,16 +18,24 @@ const colors={Newsletters:'rgb(255, 214, 224)',Work:'rgb(179, 239, 211)',Receipt
 // d[4]: newest email lacks the label, so Gmail's label search misses it (subject search finds it).
 // Gmail matches has:nouserlabels per email too, so a d[4] conversation also shows in No label.
 function render(filter,subjects=[]){let rowsOut=data.filter(d=>!d[5]).filter(d=>!filter||subjects.includes(d[1])||(filter==='__none'?!d[2].length||d[4]:d[2].includes(filter)&&!d[4]));
+ // localStorage fake-tabs: inbox category tabs; d[6] = category (primary if none). #inbox is Primary.
+ if(localStorage.getItem('fake-tabs')&&/^#(inbox|category\/)/.test(location.hash)){const c=(location.hash.match(/^#category\/(\w+)/)||[])[1]||'primary';rowsOut=rowsOut.filter(d=>(d[6]||'primary')===c);if(!document.getElementById('tabs')){const t=document.createElement('div');t.id='tabs';t.setAttribute('role','tablist');document.querySelector('[role=main]').prepend(t)}}
  const ps=+localStorage.getItem('fake-page-size')||0,pg=+((location.hash.match(/\/p(\d+)$/)||[])[1]||1),all=rowsOut.length;let pager=document.getElementById('pager');if(!pager){pager=document.createElement('div');pager.id='pager';pager.className='Dj';document.querySelector('[role=main]').prepend(pager)}pager.textContent='';
- if(ps&&!filter){rowsOut=rowsOut.slice((pg-1)*ps,pg*ps);pager.textContent=`${(pg-1)*ps+1}–${(pg-1)*ps+rowsOut.length} of ${all}`}document.getElementById('tb').innerHTML=(rowsOut.length?'':'<tr class="TD"><td class="TC">No messages matched your search.</td></tr>')+rowsOut.map((d,i)=>`<tr class="zA ${d[3]?'zE':'yO'} ${i===0?'btb':''}"><td><div role="checkbox" aria-checked="false"></div><span data-thread-id="#thread-f:${1000+data.indexOf(d)}"></span><span class="yW"><span email="x${i}@ex.com" name="${d[0]}">${d[0]}</span></span></td><td><div class="ar as">${d[2].map(l=>`<div class="at" title="${l}" style="background:${colors[l]}">${l.split('/').pop()}</div>`).join('')}</div><span class="bog">${d[1]}</span></td></tr>`).join('')}
-function route(){const h=decodeURIComponent(location.hash.replace(/\+/g,' '));const hy=l=>l.toLowerCase().replace(/[\s/&()"'{}[\]<>,;:!?#$%^*+=|\\~`@]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+ if(ps&&!filter){rowsOut=rowsOut.slice((pg-1)*ps,pg*ps);pager.textContent=`${(pg-1)*ps+1}–${(pg-1)*ps+rowsOut.length} of ${all}`}document.getElementById('tb').innerHTML=(rowsOut.length?'':'<tr class="TD"><td class="TC">No messages matched your search.</td></tr>')+rowsOut.map((d,i)=>`<tr class="zA ${d[3]?'zE':'yO'} ${i===0&&!shortcutsOff()?'btb':''}"><td><div role="checkbox" aria-checked="false"></div><span data-thread-id="#thread-f:${1000+data.indexOf(d)}"></span><span class="yW"><span email="x${i}@ex.com" name="${d[0]}">${d[0]}</span></span></td><td><div class="ar as">${d[2].map(l=>`<div class="at" title="${l}" style="background:${colors[l]}">${l.split('/').pop()}</div>`).join('')}</div><span class="bog">${d[1]}</span></td></tr>`).join('')}
+function route(){const h=decodeURIComponent(location.hash.replace(/\+/g,' '));
+ // Settings > General: the keyboard shortcuts radios and Save (names as in Gmail, 2026-12-12).
+ let st=document.getElementById('fake-settings');if(h==='#settings/general'){if(!st){st=document.createElement('div');st.id='fake-settings';st.innerHTML='<input type=radio name=bx_hs value=1><input type=radio name=bx_hs value=0 checked><button guidedhelpid=save_changes_button disabled>Save Changes</button>';document.querySelector('[role=main]').append(st);st.querySelectorAll('input').forEach(i=>i.onchange=()=>st.querySelector('button').disabled=false);st.querySelector('button').onclick=()=>{if(st.querySelector('input[value="1"]').checked)localStorage.removeItem('fake-shortcuts-off');location.hash='#inbox'}}}else if(st)st.remove();const hy=l=>l.toLowerCase().replace(/[\s/&()"'{}[\]<>,;:!?#$%^*+=|\\~`@]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
  const mq=h.match(/label:"([^"]+)"/),mh=h.match(/label:([^\s"]+)/);const m=mq?mq:mh?[0,Object.keys(colors).find(l=>hy(l)===mh[1])||'__nomatch']:null;document.getElementById('rd').style.display='none';
  const subs=[...h.matchAll(/subject:"([^"]+)"/g)].map(x=>x[1]);if(h.includes('has:nouserlabels'))render('__none');else render(m?m[1]:null,subs);window.__routes=(window.__routes||[]).concat(h);
  setTimeout(()=>{const r=document.querySelector('tr.btb');if(r){r.tabIndex=-1;r.focus()}},120)}
-addEventListener('hashchange',route);route();
+// localStorage fake-route-delay (ms): blank the list, then draw it late, like Gmail's search.
+addEventListener('hashchange',()=>{const d=+localStorage.getItem('fake-route-delay')||0;if(!d)return route();document.getElementById('tb').innerHTML='';setTimeout(route,d)});route();
 // Like Gmail, archiving leaves focus on the page (body), the cursor stays on a row.
 // Fake Gmail shortcuts: j/k move cursor, o opens reader. Uses keyCode like Gmail.
-document.addEventListener('keydown',e=>{const rows=[...document.querySelectorAll('tr.zA')];const i=rows.findIndex(r=>r.classList.contains('btb'));
+// localStorage fake-shortcuts-off: Gmail's keyboard shortcuts off = no row cursor, keys do nothing.
+function shortcutsOff(){return !!localStorage.getItem('fake-shortcuts-off')}
+new MutationObserver(()=>{if(shortcutsOff())document.querySelectorAll('tr.btb').forEach(r=>r.classList.remove('btb'))}).observe(document.querySelector('[role=main]'),{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+document.addEventListener('keydown',e=>{if(shortcutsOff())return;const rows=[...document.querySelectorAll('tr.zA')];const i=rows.findIndex(r=>r.classList.contains('btb'));
  window.__keys=(window.__keys||[]).concat(e.key+':'+e.keyCode+':'+e.isTrusted);
  if(e.keyCode===74&&i<rows.length-1){rows[i].classList.remove('btb');rows[i+1].classList.add('btb');e.preventDefault()}
  if(e.keyCode===75&&i>0){rows[i].classList.remove('btb');rows[i-1].classList.add('btb');e.preventDefault()}
@@ -33,7 +43,9 @@ document.addEventListener('keydown',e=>{const rows=[...document.querySelectorAll
  if(e.key==='*'){window.__star=1;return}
  if(window.__star&&e.type==='keydown'){window.__star=0;const cbs=[...document.querySelectorAll('tr.zA [role=checkbox]')];if(e.keyCode===65)cbs.forEach(c=>c.setAttribute('aria-checked','true'));if(e.keyCode===78)cbs.forEach(c=>c.setAttribute('aria-checked','false'));return}
  if(e.keyCode===88&&rows[i]){const c=rows[i].querySelector('[role=checkbox]');c.setAttribute('aria-checked',c.getAttribute('aria-checked')==='true'?'false':'true')}
- if(e.keyCode===69||e.key==='#'){const sel=[...document.querySelectorAll('tr.zA')].filter(r=>r.querySelector('[role=checkbox][aria-checked=true]'));if(!sel.length){window.__toast='No conversations selected.';return}setTimeout(()=>{sel.forEach(r=>{const id=+r.querySelector('[data-thread-id]').getAttribute('data-thread-id').split(':')[1]-1000;data[id][5]=1;});route();setTimeout(()=>document.activeElement&&document.activeElement.blur(),200)},150)}
+ if(e.keyCode===69||e.key==='#'){const sel=[...document.querySelectorAll('tr.zA')].filter(r=>r.querySelector('[role=checkbox][aria-checked=true]'));if(!sel.length){window.__toast='No conversations selected.';return}setTimeout(()=>{sel.forEach(r=>{const id=+r.querySelector('[data-thread-id]').getAttribute('data-thread-id').split(':')[1]-1000;data[id][5]=1;(window.__rm=window.__rm||[]).push(id);});route();setTimeout(()=>document.activeElement&&document.activeElement.blur(),200)},150)}
+ // Undo (z): the mail is back, but like Gmail after a Trash undo the list is not searched again.
+ if(e.key==='z'){(window.__rm||[]).forEach(id=>data[id][5]=0);window.__rm=[];return}
  if(e.keyCode===79){document.getElementById('rd').style.display='block';e.preventDefault()}
 });
 </script></body></html>
