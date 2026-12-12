@@ -26,7 +26,7 @@ import { fillLabel } from './relabel';
 import { setOnMissed } from '../gmail-dom/watch';
 import { restoreDropped } from '../gmail-dom/watch';
 import { homeCursorToTop, homeStep } from '../home/view';
-import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, readerOpen, splitView, zone } from '../state';
+import { activeKey, bundles, expandPanel, focusPanel, keyLayerPaused, readerOpen, scanning, splitView, zone } from '../state';
 
 const TYPING_ROLES = new Set(['textbox', 'combobox', 'searchbox', 'menu', 'menuitem', 'spinbutton', 'slider']);
 
@@ -444,6 +444,23 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
     }
   };
   const offSwap = onSwap(() => setTimeout(replay, 0));
+  /*
+   * While Refresh reads the inbox pages, or a label is being filled in, the
+   * list on screen is hidden and is not the one the user sees: Gmail's keys
+   * would act on mail they can't see (e on inbox page 2, say), and our panel
+   * keys would navigate away mid-read (QA 2026-12-11). Drop shortcut keys
+   * until it is done; it takes a few seconds and shows a note.
+   */
+  const onBusy = (e: KeyboardEvent) => {
+    if (!scanning.peek() || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Tab' || e.key === 'Shift' || e.key === 'Escape' || e.key.startsWith('F')) return;
+    if (isTypingTarget(e)) return;
+    seen.add(e);
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    dbg('key', e.key, '→ dropped: bundles are refreshing');
+  };
+  window.addEventListener('keydown', onBusy, true);
   window.addEventListener('keydown', onHold, true);
   window.addEventListener('keydown', onCapture, true);
 
@@ -472,6 +489,7 @@ export function installKeyLayer(opts: { toggleKey: string; onToggle: () => void 
   window.addEventListener('keydown', onKey, false);
   return () => {
     offSwap();
+    window.removeEventListener('keydown', onBusy, true);
     window.removeEventListener('keydown', onHold, true);
     window.removeEventListener('keydown', onCapture, true);
     window.removeEventListener('keydown', onUndoKey, true);
