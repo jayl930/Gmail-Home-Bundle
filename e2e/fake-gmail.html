@@ -3,12 +3,14 @@
 .top{height:64px}.row{display:flex;height:calc(100vh - 64px)}
 nav{width:256px;flex:none;background:#eef}
 .col{flex:1;min-width:0;background:#fff;overflow:auto}
+/* Gmail's gutter left of the list card: gone when the panel's slot stands between them. */
+.gut{flex:none;width:0}.gut+.col{margin-left:16px}
 tr.zA td{padding:6px;border-bottom:1px solid #eee}tr.btb{outline:2px solid red}.zE{font-weight:bold}
 .at{padding:0 4px;border-radius:3px}
 .reader{display:none;padding:20px;height:300px;overflow:auto}.reader .a3s{height:2000px}
 </style></head><body>
 <div class="top" style="display:flex;justify-content:flex-end;align-items:center;padding-right:16px"><div class="gb_v" style="display:flex"><a role="button" aria-label="Support" style="display:block;width:40px;height:40px"></a></div><div class="gb_v" style="display:flex"><a role="button" aria-label="Settings" style="display:block;width:40px;height:40px"></a></div></div>
-<div class="row"><div><nav role="navigation">Gmail nav</nav></div>
+<div class="row"><div><nav role="navigation">Gmail nav</nav></div><div class="gut"></div>
 <div class="col"><div role="main"><div class="G-Ni"><div act="20" role="button" aria-label="Refresh" style="display:inline-block;width:20px;height:20px">↻</div></div><table class="F"><tbody id="tb"></tbody></table><div class="nH if reader" id="rd"><h2 class="hP">Subject</h2><div class="a3s">body</div></div></div></div></div>
 <script>
 const data=[['Stratechery','AI chips',['Newsletters'],1],['TLDR','Browsers',['Newsletters'],1],['Linear','3 issues',['Work'],1,1],['Priya','Roadmap',['Work','3.Clients/1. Active/Acme'],0],['Stripe','Receipt',['Receipts'],0],['Mom','Flights',[],1]];
